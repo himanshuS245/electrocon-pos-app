@@ -1,0 +1,2 @@
+import CustomerOutstandingReportScreen from '@screens/accounts/reports/CustomerOutstandingReportScreen';
+export default CustomerOutstandingReportScreen;

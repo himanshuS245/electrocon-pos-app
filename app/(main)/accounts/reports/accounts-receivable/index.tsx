@@ -1,0 +1,2 @@
+import AccountsReceivableReportScreen from '@screens/accounts/reports/AccountsReceivableReportScreen';
+export default AccountsReceivableReportScreen;
