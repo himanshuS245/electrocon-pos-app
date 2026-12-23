@@ -3834,5 +3834,30 @@
         "current_price": "વર્તમાન",
         "new_price": "નવી કિંમત",
         "preview": "પૂર્વાવલોકન"
+    },
+    "serial_code": {
+        "scan_code_title": "કોડ / IMEI સ્કેન કરો",
+        "scan_codes": "કોડ સ્કેન / દાખલ કરો",
+        "scan_input_placeholder": "બારકોડ / IMEI સ્કેન કરો અથવા લખીને Enter દબાવો",
+        "add_code": "ઉમેરો",
+        "code_label": "કોડ",
+        "qty_limit_hint": "મહત્તમ મંજૂરી:",
+        "all_codes_scanned": "આ જથ્થા માટે બધા કોડ સ્કેન થઈ ગયા છે.",
+        "decimal_qty_disabled": "દશાંશ જથ્થા માટે સ્કેનિંગ બંધ છે.",
+        "enter_qty_first": "કૃપા કરીને પહેલા જથ્થો દાખલ કરો.",
+        "duplicate_in_list": "આ કોડ પહેલેથી જ યાદીમાં છે.",
+        "duplicate_in_db": "આ કોડ પહેલેથી જ અન્ય રેકોર્ડમાં હાજર છે.",
+        "empty_code": "કૃપા કરીને કોડ દાખલ અથવા સ્કેન કરો.",
+        "codes_saved_success": "સ્કેન કરેલા કોડ સફળતાપૂર્વક સાચવ્યા.",
+        "save_failed": "સ્કેન કરેલા કોડ સાચવવામાં નિષ્ફળ.",
+        "no_codes_scanned": "હજી સુધી કોઈ કોડ સ્કેન થયો નથી.",
+        "search_code_placeholder": "સ્કેન કરેલા કોડ શોધો...",
+        "cannot_remove_sold_code": "વેચાયેલો કોડ દૂર કરી શકાતો નથી.",
+        "status_new": "નવું",
+        "status_pending_approval": "બાકી",
+        "status_in_stock": "સ્ટોકમાં",
+        "status_sold": "વેચાયેલ",
+        "status_returned": "પરત",
+        "status_damaged": "નુકસાનગ્રસ્ત"
     }
 }

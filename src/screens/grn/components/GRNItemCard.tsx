@@ -18,17 +18,29 @@ interface GRNItemCardProps {
     mode: 'view' | 'edit';
     onItemChange?: (item: any, field: string, value: any) => void;
     onDelete?: (item: any) => void;
+    onScanPress?: (item: any) => void;
+    scannedCodeCount?: number;
+    showScanButton?: boolean;
     isSameState: boolean;
     errors?: any;
     config?: Record<string, string>;
     gridColumns?: any[];
 }
 
+const isIntegerQty = (qty: any) => {
+    const num = Number(qty);
+    if (!Number.isFinite(num) || num <= 0) return false;
+    return Math.abs(num - Math.round(num)) < 1e-9;
+};
+
 const GRNItemCard: React.FC<GRNItemCardProps> = ({
     item,
     mode,
     onItemChange,
     onDelete,
+    onScanPress,
+    scannedCodeCount = 0,
+    showScanButton = false,
     isSameState,
     config = {},
     errors = {},
@@ -191,11 +203,48 @@ const GRNItemCard: React.FC<GRNItemCardProps> = ({
                             <Text style={styles.itemTotalValue}>{Utils.RupeesDisplay(item.net_payable || 0)}</Text>
                         </View>
                     )}
-                    {isEdit && (
-                        <TouchableOpacity style={styles.deleteBtn} onPress={() => onDelete?.(item)}>
-                            <MaterialCommunityIcons name="delete-outline" size={20} color={theme.colors.error} />
-                        </TouchableOpacity>
-                    )}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                        {showScanButton && (() => {
+                            const qtyVal = isEdit ? Number(item.quantity || 0) : Number(item.received_qty || item.quantity || 0);
+                            const decimalBlocked = qtyVal > 0 && !isIntegerQty(qtyVal);
+                            const disabled = qtyVal <= 0 || (decimalBlocked && scannedCodeCount === 0);
+                            const complete = !decimalBlocked && qtyVal > 0 && scannedCodeCount === Math.round(qtyVal);
+                            return (
+                                <TouchableOpacity
+                                    onPress={() => onScanPress?.(item)}
+                                    disabled={disabled}
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        gap: 4,
+                                        paddingHorizontal: 7,
+                                        paddingVertical: 4,
+                                        borderRadius: 6,
+                                        borderWidth: 1,
+                                        borderColor: complete ? '#16A34A' : '#CBD5E1',
+                                        backgroundColor: complete ? '#F0FDF4' : '#F8FAFC',
+                                        opacity: disabled ? 0.45 : 1,
+                                    }}
+                                >
+                                    <MaterialCommunityIcons
+                                        name="barcode-scan"
+                                        size={15}
+                                        color={complete ? '#16A34A' : '#334155'}
+                                    />
+                                    {scannedCodeCount > 0 && (
+                                        <Text style={{ fontSize: 11, fontWeight: '700', color: complete ? '#16A34A' : '#334155' }}>
+                                            {scannedCodeCount}/{!decimalBlocked ? Math.round(qtyVal) : '-'}
+                                        </Text>
+                                    )}
+                                </TouchableOpacity>
+                            );
+                        })()}
+                        {isEdit && (
+                            <TouchableOpacity style={styles.deleteBtn} onPress={() => onDelete?.(item)}>
+                                <MaterialCommunityIcons name="delete-outline" size={20} color={theme.colors.error} />
+                            </TouchableOpacity>
+                        )}
+                    </View>
                 </View>
             </View>
 

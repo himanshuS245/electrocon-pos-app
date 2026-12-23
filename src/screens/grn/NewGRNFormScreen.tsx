@@ -34,6 +34,7 @@ import { GRNoneShot } from './grnSlice';
 import { useGrn } from './useGrn';
 import GRNItemCard from './components/GRNItemCard';
 import AddGRNItemModal from './components/AddGRNItemModal';
+import SerialCodeScannerModal from '@/src/components/SerialCodeScannerModal';
 
 const NewGRNFormScreen: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -56,6 +57,8 @@ const NewGRNFormScreen: React.FC = () => {
 
     const [addModalVisible, setAddModalVisible] = useState(false);
     const [headerExpanded, setHeaderExpanded] = useState(true);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
 
     const grnSchema = Yup.object().shape({
         vendor_id: Yup.string().required(t.vendor_required || 'Vendor is required'),
@@ -176,7 +179,10 @@ const NewGRNFormScreen: React.FC = () => {
             taxable_amt: Number(item.taxable_amt || 0),
             total_price: Number(item.net_payable || 0),
             net_payable: Number(item.net_payable || 0),
-            uom_id: item.uom_id
+            uom_id: item.uom_id,
+            serial_codes: Array.isArray(item.serial_codes)
+                ? item.serial_codes.map((sc: any) => (sc && typeof sc === 'object' ? sc.code : sc))
+                : []
         }));
 
         const payload = {
@@ -258,6 +264,12 @@ const NewGRNFormScreen: React.FC = () => {
                         mode="edit"
                         onItemChange={handleItemChange}
                         onDelete={handleItemDelete}
+                        showScanButton={true}
+                        scannedCodeCount={Array.isArray(item?.serial_codes) ? item.serial_codes.length : 0}
+                        onScanPress={() => {
+                            setScannerRowIndex(index);
+                            setScannerVisible(true);
+                        }}
                         isSameState={isSameState}
                         errors={fieldValidationErrors}
                         config={config}
@@ -417,6 +429,32 @@ const NewGRNFormScreen: React.FC = () => {
                 vendor_id={formik.values.vendor_id}
                 store_id={formik.values.store_id}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={Number(items[scannerRowIndex]?.quantity || 0)}
+                    grnItemId={null}
+                    storeId={formik.values.store_id || null}
+                    initialCodes={items[scannerRowIndex]?.serial_codes || []}
+                    apiMode={false}
+                    canEdit={true}
+                    onSaveLocal={({ codes }) => {
+                        setItems((prev) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? { ...row, serial_codes: codes }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
         </PageContainer>
     );
 };

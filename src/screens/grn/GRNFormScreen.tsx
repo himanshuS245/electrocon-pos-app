@@ -49,6 +49,8 @@ import CustomImageUpload from '@/src/components/CustomImageUpload';
 import { CommonStyles } from '@/src/styles/common-styles';
 import { useReceiptActions } from '@/src/hooks/useReceiptActions';
 import { receipt_const } from '@/src/constants/common-constants';
+import SerialCodeScannerModal from '@/src/components/SerialCodeScannerModal';
+import { getSerialCodesByGrn } from '@/src/services/serialCodeService';
 
 interface GRNFormScreenProps {
     id: string;
@@ -78,6 +80,18 @@ const GRNFormScreen: React.FC<GRNFormScreenProps> = ({ id, mode }) => {
     const [unassignedSettleItems, setUnassignedSettleItems] = useState<any[]>([]);
     const [settleLoading, setSettleLoading] = useState(false);
     const [includeImage, setIncludeImage] = useState(false);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
+    const [serialCodesByGrnItem, setSerialCodesByGrnItem] = useState<Record<string, any[]>>({});
+    const canEditSerialCodes = hasPermission(permissionModule.GRN, permissionActions.EDIT);
+
+    const getRowSerialCodes = (row: any) => {
+        if (Array.isArray(row?.serial_codes)) return row.serial_codes;
+        if (row?.grn_item_id && Array.isArray(serialCodesByGrnItem[row.grn_item_id])) {
+            return serialCodesByGrnItem[row.grn_item_id];
+        }
+        return [];
+    };
 
     const isSameState = useMemo(() => {
         return (grnSingle?.vendor_state && grnSingle?.store_billing_state) ? grnSingle?.vendor_state === grnSingle?.store_billing_state : true;
@@ -211,6 +225,12 @@ const GRNFormScreen: React.FC<GRNFormScreenProps> = ({ id, mode }) => {
                 const data = itemsRes.payload.data || [];
                 mergePoItemsToItems(data, false);
             }
+            try {
+                const scRes = await getSerialCodesByGrn(id);
+                setSerialCodesByGrnItem(scRes?.data?.by_grn_item || {});
+            } catch {
+                // ignore non-blocking fetch error
+            }
         } finally {
             dispatch(setGlobalLoading(false));
         }
@@ -302,7 +322,12 @@ const GRNFormScreen: React.FC<GRNFormScreenProps> = ({ id, mode }) => {
     ];
 
     const handleSave = async (shouldNavigate = true) => {
-        const payloadItems = itemPayloadGanerate(items);
+        const payloadItems = itemPayloadGanerate(
+            items.map((row: any) => ({
+                ...row,
+                serial_codes: getRowSerialCodes(row),
+            }))
+        );
         const payloadSummary = summaryPayloadGanerate(grnSummary);
 
         dispatch(setGlobalLoading(true));
@@ -501,18 +526,28 @@ const GRNFormScreen: React.FC<GRNFormScreenProps> = ({ id, mode }) => {
                 totalRecords={items?.length || 0}
                 loading={itemsLoading}
                 gridColumns={gridColumns}
-                renderCard={(item, index, config) => (
-                    <GRNItemCard
-                        item={item}
-                        mode={isEdit ? 'edit' : 'view'}
-                        onItemChange={handleItemChange}
-                        onDelete={() => confirmDelete(item, index)}
-                        isSameState={isSameState}
-                        gridColumns={gridColumns}
-                        config={config}
-                        errors={fieldValidationErrors}
-                    />
-                )}
+                renderCard={(item, index, config) => {
+                    const rowCodes = getRowSerialCodes(item);
+                    const count = rowCodes.length || Number(item?.scanned_code_count || 0);
+                    return (
+                        <GRNItemCard
+                            item={item}
+                            mode={isEdit ? 'edit' : 'view'}
+                            onItemChange={handleItemChange}
+                            onDelete={() => confirmDelete(item, index)}
+                            showScanButton={isEdit || Boolean(item?.grn_item_id)}
+                            scannedCodeCount={count}
+                            onScanPress={() => {
+                                setScannerRowIndex(index);
+                                setScannerVisible(true);
+                            }}
+                            isSameState={isSameState}
+                            gridColumns={gridColumns}
+                            config={config}
+                            errors={fieldValidationErrors}
+                        />
+                    );
+                }}
                 onNewPress={isEdit ? () => setAddModalVisible(true) : undefined}
                 newButtonLabel={c.add}
                 showNewButton={isEdit && config.add_item_section}
@@ -725,6 +760,64 @@ const GRNFormScreen: React.FC<GRNFormScreenProps> = ({ id, mode }) => {
                 currentIndex={imagePreview.index}
                 onClose={closeImagePreview}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={
+                        !isEdit
+                            ? Number(items[scannerRowIndex]?.received_qty || items[scannerRowIndex]?.quantity || 0)
+                            : Number(items[scannerRowIndex]?.quantity || 0)
+                    }
+                    grnItemId={items[scannerRowIndex]?.grn_item_id || null}
+                    storeId={grnSingle?.store_id || null}
+                    initialCodes={getRowSerialCodes(items[scannerRowIndex])}
+                    initialRemovedIds={items[scannerRowIndex]?.removed_serial_code_ids || []}
+                    apiMode={!isEdit && Boolean(items[scannerRowIndex]?.grn_item_id)}
+                    canEdit={canEditSerialCodes}
+                    onSaveLocal={({ codes, removedIds }) => {
+                        setItems((prev) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: codes,
+                                        removed_serial_code_ids: removedIds,
+                                        scanned_code_count: codes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                    onSavedApi={(data) => {
+                        const updatedCodes = Array.isArray(data?.codes) ? data.codes : [];
+                        const targetId = items[scannerRowIndex]?.grn_item_id;
+                        if (targetId) {
+                            setSerialCodesByGrnItem((prev) => ({
+                                ...prev,
+                                [targetId]: updatedCodes,
+                            }));
+                        }
+                        setItems((prev) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: updatedCodes,
+                                        removed_serial_code_ids: [],
+                                        scanned_code_count: updatedCodes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
         </PageContainer>
     );
 };

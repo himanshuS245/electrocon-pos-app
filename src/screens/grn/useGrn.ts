@@ -171,6 +171,10 @@ export const useGrn = ({ isSameState }: UseGrnProps) => {
         total_price: Number(it.net_payable || 0),
         net_payable: Number(it.net_payable || 0),
         uom_id: it.uom_id || it.base_uom_id,
+        serial_codes: Array.isArray(it.serial_codes)
+            ? it.serial_codes.map((c: any) => (c && typeof c === 'object' ? c.code : c))
+            : [],
+        removed_serial_code_ids: Array.isArray(it.removed_serial_code_ids) ? it.removed_serial_code_ids : [],
     })), []);
 
     const summaryPayloadGanerate = useCallback((summary: any) => ({

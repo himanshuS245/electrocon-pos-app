@@ -53,6 +53,7 @@ import { DEFAULT_PAGINATION } from '@/src/constants/common-constants';
 import { usePo } from './usePo';
 import AddPoItemModal from './components/AddPoItemModal';
 import PurchaseOrderItemCard from './components/PurchaseOrderItemCard';
+import SerialCodeScannerModal from '@/src/components/SerialCodeScannerModal';
 import AdditionalChargesModal from '@/src/components/AdditionalChargesModal';
 import CommonPaymentHandling from '@/src/components/CommonPaymentHandling';
 import { fetchTermsConditionByType } from '../terms-condition/termsConditionSlice';
@@ -121,6 +122,8 @@ const DirectPurchaseOrderScreen: React.FC = () => {
     const [chargesModalVisible, setChargesModalVisible] = useState(false);
     const [unassignedSettleVisible, setUnassignedSettleVisible] = useState(false);
     const [unassignedSettleItems, setUnassignedSettleItems] = useState<any[]>([]);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
 
     const partySummaryType = 'GRN';
 
@@ -170,7 +173,12 @@ const DirectPurchaseOrderScreen: React.FC = () => {
             terms_id: termsId,
         };
 
-        let itemsPayload = itemPayloadGanerate(items);
+        let itemsPayload = itemPayloadGanerate(items).map((item: any, idx: number) => ({
+            ...item,
+            serial_codes: Array.isArray(items[idx]?.serial_codes)
+                ? items[idx].serial_codes.map((sc: any) => (sc && typeof sc === 'object' ? sc.code : sc))
+                : [],
+        }));
         if (settledChoices && settledChoices.length > 0) {
             itemsPayload = itemsPayload.map((item: any) => {
                 const match = settledChoices.find((s: any) => s.variant_id === item.variant_id);
@@ -828,6 +836,11 @@ const DirectPurchaseOrderScreen: React.FC = () => {
                                 mode="edit"
                                 isSameState={isSameState}
                                 isDirectPo={true}
+                                scannedCodeCount={Array.isArray(item?.serial_codes) ? item.serial_codes.length : 0}
+                                onScanPress={() => {
+                                    setScannerRowIndex(index);
+                                    setScannerVisible(true);
+                                }}
                                 onItemChange={(rowData: any, field: string, val: any) => handleItemChange(rowData, field, val)}
                                 onDelete={() => handleItemDelete(item.variant_id)}
                                 errors={fieldValidationErrors}
@@ -950,6 +963,32 @@ const DirectPurchaseOrderScreen: React.FC = () => {
                 }}
                 onCancel={() => setUnassignedSettleVisible(false)}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={Number(items[scannerRowIndex]?.quantity || 0)}
+                    grnItemId={null}
+                    storeId={formik.values.store_id || null}
+                    initialCodes={items[scannerRowIndex]?.serial_codes || []}
+                    apiMode={false}
+                    canEdit={true}
+                    onSaveLocal={({ codes }) => {
+                        setItems((prev) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? { ...row, serial_codes: codes }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
         </PageContainer>
     );
 };
