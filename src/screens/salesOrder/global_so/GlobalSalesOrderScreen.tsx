@@ -23,6 +23,7 @@ import CommonDataTable from '@components/CommonDataTable';
 import CommonProductSearch from '@components/CommonProductSearch';
 import AddSoItemModal from '../components/AddSoItemModal';
 import SalesOrderItemCard from '../components/SalesOrderItemCard';
+import SaleSerialCodeScannerModal from '@/src/components/SaleSerialCodeScannerModal';
 import AdditionalChargesModal from '@components/AdditionalChargesModal';
 import AppSwitch from '@components/AppSwitch';
 import { formatSignedRoundOff, resolveVipDiscountOn, toCurrency } from '@/src/helpers/decimalHelper';
@@ -96,6 +97,8 @@ const GlobalSalesOrderScreen: React.FC = () => {
     const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
     const [sameAsBilling, setSameAsBilling] = useState(false);
     const [itemPopUpFlag, setItemPopUpFlag] = useState(false);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
     const [chargesModalVisible, setChargesModalVisible] = useState(false);
     const [payments, setPayments] = useState<any[]>([]);
     const [paymentResetTrigger, setPaymentResetTrigger] = useState(0);
@@ -227,6 +230,9 @@ const GlobalSalesOrderScreen: React.FC = () => {
                     // Backend splits GST-inclusive lines from incl_price so the line total stays exact
                     price_inclusive: !!item.price_inclusive,
                     incl_price: item.incl_price,
+                    serial_codes: Array.isArray(item.serial_codes)
+                        ? item.serial_codes.map((sc: any) => (sc && typeof sc === 'object' ? sc.code : sc))
+                        : [],
                 }));
 
                 const payload = {
@@ -945,6 +951,12 @@ const GlobalSalesOrderScreen: React.FC = () => {
                             onItemChange={(it, field, val) => handleValueChange(it, field, val, index)}
                             onGetConvertedQty={(it) => debounceGetConvertedQTY({ item: it, rowIndex: index })}
                             onDelete={() => handleItemDelete(index)}
+                            showScanButton={true}
+                            scannedCodeCount={Array.isArray(item?.serial_codes) ? item.serial_codes.length : 0}
+                            onScanPress={() => {
+                                setScannerRowIndex(index);
+                                setScannerVisible(true);
+                            }}
                             isSameState={isSameState}
                             errors={item.errors}
                             config={config}
@@ -972,6 +984,34 @@ const GlobalSalesOrderScreen: React.FC = () => {
                 zeroStock={false}
                 stock_mode={0}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SaleSerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={Number(items[scannerRowIndex]?.quantity || 0)}
+                    mode="global_so"
+                    storeId={items[scannerRowIndex]?.store_id || null}
+                    storeStockId={items[scannerRowIndex]?.store_stock_id || null}
+                    variantId={items[scannerRowIndex]?.variant_id || null}
+                    initialCodes={items[scannerRowIndex]?.serial_codes || []}
+                    apiMode={false}
+                    canEdit={true}
+                    onSaveLocal={({ codes }) => {
+                        setItems((prev: any[]) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? { ...row, serial_codes: codes }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
         </PageContainer>
     );
 };

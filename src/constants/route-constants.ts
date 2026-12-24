@@ -52,6 +52,7 @@ export const ROUTES = {
     BIN_CARD: "/inventory/stock/bin-card",
     LOCATION_STOCK: "/inventory/location-stock",
     LOCATION_STOCK_DETAILS: "/inventory/location-stock/details",
+    SERIAL_CODES: "/inventory/serial-codes",
     STOCK_COUNTING: "/inventory/stock-counting",
     NEW_STOCK_COUNTING: "/inventory/stock-counting/new",
     STOCK_COUNTING_DETAILS: "/inventory/stock-counting/details",

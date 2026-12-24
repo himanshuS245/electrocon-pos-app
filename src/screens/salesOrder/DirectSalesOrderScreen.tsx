@@ -23,6 +23,7 @@ import CommonDataTable from '@components/CommonDataTable';
 import CommonProductSearch from '@components/CommonProductSearch';
 import AddSoItemModal from './components/AddSoItemModal';
 import SalesOrderItemCard from './components/SalesOrderItemCard';
+import SaleSerialCodeScannerModal from '@/src/components/SaleSerialCodeScannerModal';
 import CommissionAgentSection from '../commission_person/components/CommissionAgentSection';
 import AdditionalChargesModal from '@components/AdditionalChargesModal';
 import AppSwitch from '@components/AppSwitch';
@@ -124,6 +125,8 @@ const DirectSalesOrderScreen: React.FC = () => {
   const [paymentHistory, setPaymentHistory] = useState<any[]>([]);
   const [sameAsBilling, setSameAsBilling] = useState(false);
   const [itemPopUpFlag, setItemPopUpFlag] = useState(false);
+  const [scannerVisible, setScannerVisible] = useState(false);
+  const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
 
   const [payments, setPayments] = useState<any[]>([]);
   const [paymentResetTrigger, setPaymentResetTrigger] = useState(0);
@@ -1246,6 +1249,12 @@ const DirectSalesOrderScreen: React.FC = () => {
             onItemChange={(it, field, val) => handleItemValueChange(it, field, val, index)}
             onGetConvertedQty={(it) => debounceGetConvertedQTY({ item: it, rowIndex: index })}
             onDelete={() => handleItemDelete(index)}
+            showScanButton={true}
+            scannedCodeCount={Array.isArray(item?.serial_codes) ? item.serial_codes.length : 0}
+            onScanPress={() => {
+              setScannerRowIndex(index);
+              setScannerVisible(true);
+            }}
             isSameState={isSameState}
             errors={item.errors}
             config={config}
@@ -1276,6 +1285,35 @@ const DirectSalesOrderScreen: React.FC = () => {
         price_type={formik.values.price_type}
         title={t.add_item || 'Add Item'}
       />
+
+      {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+        <SaleSerialCodeScannerModal
+          visible={scannerVisible}
+          onHide={() => {
+            setScannerVisible(false);
+            setScannerRowIndex(null);
+          }}
+          productName={items[scannerRowIndex]?.product_variant_name || ''}
+          qty={Number(items[scannerRowIndex]?.quantity || 0)}
+          mode="direct_so"
+          storeId={formik.values.store_id || null}
+          storeStockId={items[scannerRowIndex]?.store_stock_id || null}
+          variantId={items[scannerRowIndex]?.variant_id || null}
+          draftId={draftId || null}
+          initialCodes={items[scannerRowIndex]?.serial_codes || []}
+          apiMode={false}
+          canEdit={true}
+          onSaveLocal={({ codes }) => {
+            setItems((prev: any[]) =>
+              prev.map((row, idx) =>
+                idx === scannerRowIndex
+                  ? { ...row, serial_codes: codes }
+                  : row
+              )
+            );
+          }}
+        />
+      )}
     </PageContainer>
   );
 };

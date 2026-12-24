@@ -46,6 +46,8 @@ import PurchaseOrderReturnActivityModal from '../purchaseOrder/components/Purcha
 import { GRID_NAMES, receipt_const } from '@constants/common-constants';
 import AddPOReturnModal from './components/AddPOReturnModal';
 import EditPurchaseReturnModal from './components/EditPurchaseReturnModal';
+import ReturnSerialCodeModal from '@/src/components/ReturnSerialCodeModal';
+import { getSerialCodesByPoReturn } from '@/src/services/serialCodeService';
 import useImageUpload from '@/src/hooks/useImageUpload';
 import CustomImageUpload from '@/src/components/CustomImageUpload';
 import { files, GetFiles, makeFileEmpty } from '../grn/grnSlice';
@@ -97,6 +99,33 @@ const PurchaseReturnFormScreen: React.FC<{ id?: string; mode?: 'edit' | 'view' }
     const [activityVisible, setActivityVisible] = useState(false);
     const [editHeaderVisible, setEditHeaderVisible] = useState(false);
     const [addressExpanded, setAddressExpanded] = useState(false);
+    const [serialModal, setSerialModal] = useState<{ visible: boolean; rowIndex: number | null }>({ visible: false, rowIndex: null });
+    const [serialCodesMap, setSerialCodesMap] = useState<Record<string, any[]>>({});
+
+    const fetchReturnSerialCodes = useCallback(async () => {
+        if (!id) {
+            setSerialCodesMap({});
+            return;
+        }
+        try {
+            const res = await getSerialCodesByPoReturn(id as string);
+            setSerialCodesMap(res?.data?.by_po_return_item || {});
+        } catch {
+            // ignore non-blocking error
+        }
+    }, [id]);
+
+    useEffect(() => {
+        if (id) fetchReturnSerialCodes();
+    }, [id, fetchReturnSerialCodes]);
+
+    const getRowSerialCodes = (row: any) => {
+        if (Array.isArray(row?.serial_codes)) return row.serial_codes;
+        if (row?.po_return_item_id && Array.isArray(serialCodesMap[row.po_return_item_id])) {
+            return serialCodesMap[row.po_return_item_id];
+        }
+        return [];
+    };
     const { localImages, pickImages, removeLocalImage, handleUpload: handleImageUpload, clearLocalImages } = useImageUpload('po_return');
     const [backendImages, setBackendImages] = useState<any[]>([]);
 
@@ -412,7 +441,44 @@ const PurchaseReturnFormScreen: React.FC<{ id?: string; mode?: 'edit' | 'view' }
         { field: "uom_code", header: t.uom },
         { field: "received_qty", header: t.grn_qty, body: (rowData) => Utils.QUANTITY_DECIMAL(rowData?.received_qty || 0) + " " + rowData?.grn_uom_code || "" },
         { field: "already_returned_qty", header: t.already_returned_qty, body: (rowData) => Utils.QUANTITY_DECIMAL(rowData?.already_returned_qty || 0) + " " + rowData?.grn_uom_code || "" },
-        { field: "quantity", header: t.return_qty, body: (rowData) => `${Utils.QUANTITY_DECIMAL(rowData?.quantity || 0)} ${rowData?.uom_code}` },
+        {
+            field: "quantity",
+            header: t.return_qty,
+            body: (rowData: any) => {
+                const rowCodes = getRowSerialCodes(rowData);
+                const qtyNum = Number(rowData?.quantity || 0);
+                const isIntQty = Number.isFinite(qtyNum) && qtyNum > 0 && Math.abs(qtyNum - Math.round(qtyNum)) < 1e-9;
+                const canEditView = Boolean(poReturnData?.config?.edit);
+                const showBtn = rowCodes.length > 0 || (canEditView && isIntQty);
+                return (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                        <Text>{`${Utils.QUANTITY_DECIMAL(rowData?.quantity || 0)} ${rowData?.uom_code}`}</Text>
+                        {showBtn && (
+                            <TouchableOpacity
+                                onPress={() => {
+                                    const idx = items.findIndex((x: any) => x.po_return_item_id === rowData?.po_return_item_id);
+                                    if (idx >= 0) setSerialModal({ visible: true, rowIndex: idx });
+                                }}
+                                style={{
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 2,
+                                    paddingHorizontal: 5,
+                                    paddingVertical: 2,
+                                    borderRadius: 6,
+                                    borderWidth: 1,
+                                    borderColor: rowCodes.length > 0 ? '#93C5FD' : '#CBD5E1',
+                                    backgroundColor: rowCodes.length > 0 ? '#EFF6FF' : '#FFFFFF',
+                                }}
+                            >
+                                <MaterialCommunityIcons name="qrcode" size={14} color={rowCodes.length > 0 ? '#1D4ED8' : '#475569'} />
+                                {rowCodes.length > 0 && <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>{rowCodes.length}</Text>}
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                );
+            }
+        },
         { field: "unit_price", header: t.price, body: (r) => Utils.RupeesDisplay(r.unit_price || r.price) },
         { field: "nlc_price", header: t.nlc, body: (r) => Utils.RupeesDisplay(r.nlc_price) },
         { field: "reason_name", header: t.reason },
@@ -1029,6 +1095,9 @@ const PurchaseReturnFormScreen: React.FC<{ id?: string; mode?: 'edit' | 'view' }
                             isSameState={isSameState}
                             config={config}
                             onDelete={(item) => handleItemDelete(item, index)}
+                            serialCount={getRowSerialCodes(item).length}
+                            canEditSerial={true}
+                            onOpenSerialModal={() => setSerialModal({ visible: true, rowIndex: index })}
                         />
                     ) : undefined}
                     ListHeaderComponent={HeaderComponent}
@@ -1068,6 +1137,40 @@ const PurchaseReturnFormScreen: React.FC<{ id?: string; mode?: 'edit' | 'view' }
                     onHide={() => setEditHeaderVisible(false)}
                     porData={poReturnData}
                 />
+
+                {(() => {
+                    const activeRow = serialModal.rowIndex !== null ? items[serialModal.rowIndex] : null;
+                    const isApiMode = !isEdit && Boolean(activeRow?.po_return_item_id);
+                    const canEditModal = isEdit || Boolean(poReturnData?.config?.edit);
+                    return (
+                        <ReturnSerialCodeModal
+                            visible={serialModal.visible && Boolean(activeRow)}
+                            onHide={() => setSerialModal({ visible: false, rowIndex: null })}
+                            type="po_return"
+                            productName={activeRow?.product_variant_name || ''}
+                            qty={Number(activeRow?.quantity || 0)}
+                            grnItemId={activeRow?.grn_item_id || null}
+                            returnItemId={activeRow?.po_return_item_id || null}
+                            initialCodes={activeRow ? getRowSerialCodes(activeRow) : []}
+                            initialRemovedCodes={activeRow?.removed_serial_codes || []}
+                            apiMode={isApiMode}
+                            canEdit={canEditModal}
+                            onSaveLocal={({ codes, removedCodes }) => {
+                                if (serialModal.rowIndex === null) return;
+                                setItems((prev: any[]) =>
+                                    prev.map((it: any, i: number) =>
+                                        i === serialModal.rowIndex
+                                            ? { ...it, serial_codes: codes, removed_serial_codes: removedCodes }
+                                            : it
+                                    )
+                                );
+                            }}
+                            onSavedApi={() => {
+                                fetchReturnSerialCodes();
+                            }}
+                        />
+                    );
+                })()}
             </PageContainer>
         </PermissionGuard>
     );

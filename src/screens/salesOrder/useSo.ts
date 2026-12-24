@@ -306,16 +306,30 @@ export const useSo = ({ isSameState, includeGst = false }: { isSameState: boolea
                         net_payable: Number(data.net_payable || 0),
                         converted_qty: (data.converted_qty !== undefined && Number(data.converted_qty) > 0) ? Number(data.converted_qty) : 1.00,
                         is_decimal_allow: data.allowUoms?.find((u: any) => u.uom_id === (data.uom_id || data.base_uom_id))?.is_decimal_allow === 1,
+                        serial_codes: data.matched_serial_code ? [data.matched_serial_code] : (Array.isArray(data.serial_codes) ? data.serial_codes : []),
+                        removed_serial_codes: Array.isArray(data.removed_serial_codes) ? data.removed_serial_codes : [],
                         errors: {}
                     };
                     updatedItems.push(newItem);
                 } else {
                     const existingItem = updatedItems[alreadyAddedIndex];
+                    const existingSerials = Array.isArray(existingItem.serial_codes) ? existingItem.serial_codes : [];
+                    const matchedSerial = data.matched_serial_code || null;
+                    if (matchedSerial) {
+                        const dup = existingSerials.some((sc: any) => {
+                            const codeVal = (sc && typeof sc === 'object') ? sc.code : sc;
+                            return String(codeVal || '').trim().toLowerCase() === String(matchedSerial.code || '').trim().toLowerCase();
+                        });
+                        if (dup) {
+                            return;
+                        }
+                    }
                     const newQuantity = (Number(existingItem.quantity) || 0) + 1;
                     updatedItems[alreadyAddedIndex] = {
                         ...existingItem,
                         quantity: newQuantity,
-                        gst_rate
+                        gst_rate,
+                        serial_codes: matchedSerial ? [...existingSerials, matchedSerial] : existingSerials
                     };
                 }
             });
@@ -362,7 +376,11 @@ export const useSo = ({ isSameState, includeGst = false }: { isSameState: boolea
         taxable_amt: toCurrency(it.taxable_amt),
         uom_id: it.uom_id || it.base_uom_id,
         converted_qty: toQty(it.converted_qty || it.quantity, 6),
-        is_include_gst: it.is_include_gst || false
+        is_include_gst: it.is_include_gst || false,
+        serial_codes: Array.isArray(it.serial_codes)
+            ? it.serial_codes.map((sc: any) => (sc && typeof sc === 'object' ? sc.code : sc))
+            : [],
+        removed_serial_codes: Array.isArray(it.removed_serial_codes) ? it.removed_serial_codes : [],
     }));
 
     const soSumaryPayload = (summary: any) => {

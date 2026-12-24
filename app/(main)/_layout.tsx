@@ -267,6 +267,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
           children: [
             { label: s?.stock || 'Stock', icon: 'package-variant', route: ROUTES.MAIN.STOCK, permission: hasPermission(permissionModule.STOCK, permissionActions.VIEW) },
             { label: s?.location_stock || 'Location Stock', icon: 'map-marker-path', route: ROUTES.MAIN.LOCATION_STOCK, permission: hasPermission(permissionModule.LOCATION_STOCK, permissionActions.VIEW) },
+            { label: s?.serial_codes || 'Serial Codes', icon: 'qrcode', route: ROUTES.MAIN.SERIAL_CODES, permission: hasPermission(permissionModule.SERIAL_CODES, permissionActions.VIEW) },
             { label: s?.stock_counting || 'Stock Counting', icon: 'counter', route: ROUTES.MAIN.STOCK_COUNTING, permission: hasPermission(permissionModule.STOCK_COUNTING, permissionActions.VIEW) },
             { label: s?.msl || s?.minimum_stock_limit || 'Min Stock Limit (MSL)', icon: 'package-down', route: ROUTES.MAIN.MSL, permission: hasPermission(permissionModule.MSL, permissionActions.VIEW) },
             { label: s?.payment_receipt || 'Payment Receipt', icon: 'receipt', route: '/inventory/payment-receipt', permission: hasPermission(permissionModule.PAYMENT_RECEIPT, permissionActions.VIEW) },

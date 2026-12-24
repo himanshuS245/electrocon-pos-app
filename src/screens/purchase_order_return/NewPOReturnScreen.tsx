@@ -41,6 +41,7 @@ import PermissionGuard from '@/src/components/PermissionGuard';
 import { permissionActions, permissionModule } from '@/src/constants/permission-constants';
 import { pastOrTodayDateValidation } from '@/src/constants/validations';
 import ROUTES from '@/src/constants/route-constants';
+import ReturnSerialCodeModal from '@/src/components/ReturnSerialCodeModal';
 
 const NewPOReturnScreen: React.FC = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -68,6 +69,7 @@ const NewPOReturnScreen: React.FC = () => {
     const [poStatusIds, setPoStatusIds] = useState<number[]>([]);
     const [items, setItems] = useState<any[]>([]);
     const [showItemModal, setShowItemModal] = useState(false);
+    const [serialModal, setSerialModal] = useState<{ visible: boolean; rowIndex: number | null }>({ visible: false, rowIndex: null });
     const { localImages, pickImages, removeLocalImage, handleUpload } = useImageUpload('po_return');
     const { calculateSummary, prepareItemPayload, prepareSummaryPayload } = usePOReturnCalculation();
     const [summary, setSummary] = useState<any>({
@@ -426,6 +428,9 @@ const NewPOReturnScreen: React.FC = () => {
                                 reasons={damageReasons}
                                 isSameState={isSameState}
                                 config={config}
+                                serialCount={Array.isArray(item.serial_codes) ? item.serial_codes.length : 0}
+                                canEditSerial={true}
+                                onOpenSerialModal={() => setSerialModal({ visible: true, rowIndex: index })}
                             />
                         )}
                         showNewButton={!!formik.values.po_id}
@@ -488,6 +493,34 @@ const NewPOReturnScreen: React.FC = () => {
                     po_id={formik.values.po_id}
                     title={t.add_po_return_items || 'Add Items'}
                 />
+
+                {(() => {
+                    const activeRow = serialModal.rowIndex !== null ? items[serialModal.rowIndex] : null;
+                    return (
+                        <ReturnSerialCodeModal
+                            visible={serialModal.visible && Boolean(activeRow)}
+                            onHide={() => setSerialModal({ visible: false, rowIndex: null })}
+                            type="po_return"
+                            productName={activeRow?.product_variant_name || ''}
+                            qty={Number(activeRow?.quantity || 0)}
+                            grnItemId={activeRow?.grn_item_id || null}
+                            initialCodes={activeRow?.serial_codes || []}
+                            initialRemovedCodes={activeRow?.removed_serial_codes || []}
+                            apiMode={false}
+                            canEdit={true}
+                            onSaveLocal={({ codes, removedCodes }) => {
+                                if (serialModal.rowIndex === null) return;
+                                setItems((prev: any[]) =>
+                                    prev.map((it: any, i: number) =>
+                                        i === serialModal.rowIndex
+                                            ? { ...it, serial_codes: codes, removed_serial_codes: removedCodes }
+                                            : it
+                                    )
+                                );
+                            }}
+                        />
+                    );
+                })()}
             </PageContainer >
         </PermissionGuard>
     );

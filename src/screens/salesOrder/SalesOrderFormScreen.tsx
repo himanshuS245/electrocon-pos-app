@@ -41,6 +41,8 @@ import { useSo } from './useSo';
 import AddSoItemModal from './components/AddSoItemModal';
 import SalesOrderItemCard from './components/SalesOrderItemCard';
 import SalesOrderActivityModal from './components/SalesOrderActivityModal';
+import SaleSerialCodeScannerModal from '@/src/components/SaleSerialCodeScannerModal';
+import { getSerialCodesBySo } from '@/src/services/serialCodeService';
 import GenerateEinvoiceModal from './components/GenerateEinvoiceModal';
 import DataTableImage from '@/src/components/DataTableImage';
 import CommonDataTableRaw, { GridField } from '@/src/components/CommonDataTable';
@@ -81,6 +83,29 @@ const SalesOrderFormScreen: React.FC = () => {
     const [isEdit, setIsEdit] = useState(mode === 'edit');
     const [isAddModalVisible, setIsAddModalVisible] = useState(false);
     const [isActivityVisible, setIsActivityVisible] = useState(false);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
+    const [serialCodesBySoItem, setSerialCodesBySoItem] = useState<Record<string, any[]>>({});
+
+    const getRowSerialCodes = (row: any) => {
+        if (Array.isArray(row?.serial_codes)) return row.serial_codes;
+        if (row?.so_item_id && Array.isArray(serialCodesBySoItem[row.so_item_id])) {
+            return serialCodesBySoItem[row.so_item_id];
+        }
+        return [];
+    };
+
+    useEffect(() => {
+        if (!id) return;
+        (async () => {
+            try {
+                const res = await getSerialCodesBySo(id as string);
+                setSerialCodesBySoItem(res?.data?.by_so_item || {});
+            } catch {
+                // ignore non-blocking fetch
+            }
+        })();
+    }, [id]);
     const [headerExpanded, setHeaderExpanded] = useState(false);
     const [includeGst, setIncludeGst] = useState(false);
     const [includeImage, setIncludeImage] = useState(false);
@@ -1077,17 +1102,27 @@ const SalesOrderFormScreen: React.FC = () => {
                 totalRecords={items.length}
                 loading={loading}
                 gridColumns={isEdit ? editColumns : gridColumns}
-                renderCard={isEdit ? (item: any, index: number, config: any) => (
-                    <SalesOrderItemCard
-                        item={item}
-                        mode="edit"
-                        onItemChange={(it, field, val) => handleValueChange(it, field, val, index)}
-                        onDelete={handleDeleteItem}
-                        isSameState={isSameState}
-                        config={config}
-                        onGetConvertedQty={(it: any) => debounceGetConvertedQTY({ item: it, rowIndex: index })}
-                    />
-                ) : undefined}
+                renderCard={(item: any, index: number, config: any) => {
+                    const rowCodes = getRowSerialCodes(item);
+                    const count = rowCodes.length || Number(item?.scanned_code_count || 0);
+                    return (
+                        <SalesOrderItemCard
+                            item={item}
+                            mode={isEdit ? 'edit' : 'view'}
+                            onItemChange={(it, field, val) => handleValueChange(it, field, val, index)}
+                            onDelete={handleDeleteItem}
+                            showScanButton={isEdit || Boolean(item?.so_item_id)}
+                            scannedCodeCount={count}
+                            onScanPress={() => {
+                                setScannerRowIndex(index);
+                                setScannerVisible(true);
+                            }}
+                            isSameState={isSameState}
+                            config={config}
+                            onGetConvertedQty={(it: any) => debounceGetConvertedQTY({ item: it, rowIndex: index })}
+                        />
+                    );
+                }}
                 headerLeftOfNewButton={
                     config.activity ? (
                         <TouchableOpacity
@@ -1333,6 +1368,63 @@ const SalesOrderFormScreen: React.FC = () => {
                 price_type={singleOrder?.price_type || DEFAULT_PRICE_TYPE}
                 title={t.add_so_items || 'Add Items'}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SaleSerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={Number(items[scannerRowIndex]?.quantity || 0)}
+                    mode="so"
+                    storeId={singleOrder?.store_id || null}
+                    storeStockId={items[scannerRowIndex]?.store_stock_id || null}
+                    variantId={items[scannerRowIndex]?.variant_id || null}
+                    soItemId={items[scannerRowIndex]?.so_item_id || null}
+                    initialCodes={getRowSerialCodes(items[scannerRowIndex])}
+                    initialRemovedCodes={items[scannerRowIndex]?.removed_serial_codes || []}
+                    apiMode={!isEdit && Boolean(items[scannerRowIndex]?.so_item_id)}
+                    canEdit={hasPermission(permissionModule.SALES, permissionActions.EDIT) && Number(singleOrder?.so_status_id) !== 5}
+                    onSaveLocal={({ codes, removedCodes }) => {
+                        setItems((prev: any[]) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: codes,
+                                        removed_serial_codes: removedCodes,
+                                        scanned_code_count: codes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                    onSavedApi={(data) => {
+                        const updatedCodes = Array.isArray(data?.codes) ? data.codes : [];
+                        const targetId = items[scannerRowIndex]?.so_item_id;
+                        if (targetId) {
+                            setSerialCodesBySoItem((prev) => ({
+                                ...prev,
+                                [targetId]: updatedCodes,
+                            }));
+                        }
+                        setItems((prev: any[]) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: updatedCodes,
+                                        removed_serial_codes: [],
+                                        scanned_code_count: updatedCodes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
 
             <SalesOrderActivityModal
                 visible={isActivityVisible}
