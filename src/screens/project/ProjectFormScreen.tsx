@@ -1185,8 +1185,8 @@ const ProjectFormScreen: React.FC<ProjectFormScreenProps> = ({ isNew = false }) 
                             )}
                         </Surface>
 
-                        {/* View Mode Bottom Actions (Approve / Reject) */}
-                        {isReadOnly && (canReject || canApprove) && (
+                        {/* View Mode Bottom Actions (Approve / Reject / Quotation) */}
+                        {isReadOnly && (canReject || canApprove || Number(projectData?.project_status_id) === 2) && (
                             <View style={styles.footerRow}>
                                 {canReject && (
                                     <TouchableOpacity
@@ -1207,6 +1207,38 @@ const ProjectFormScreen: React.FC<ProjectFormScreenProps> = ({ isNew = false }) 
                                         disabled={items.length === 0}
                                     >
                                         <Text style={styles.primaryBtnText}>{t.approve || 'Approve'}</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {Number(projectData?.project_status_id) === 2 && projectData?.quotation?.project_quotation_id &&
+                                    hasPermission(permissionModule.PROJECT_QUOTATIONS, permissionActions.VIEW) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: ROUTES.MAIN.PROJECT_QUOTATION_FORM as any,
+                                                params: { id: projectData.quotation.project_quotation_id, mode: 'view' },
+                                            })
+                                        }
+                                    >
+                                        <Text style={styles.primaryBtnText}>
+                                            {t.view_quotation || 'View Quotation'}
+                                        </Text>
+                                    </TouchableOpacity>
+                                )}
+                                {Number(projectData?.project_status_id) === 2 && !projectData?.quotation?.project_quotation_id &&
+                                    hasPermission(permissionModule.PROJECT_QUOTATIONS, permissionActions.ADD) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: ROUTES.MAIN.NEW_PROJECT_QUOTATION as any,
+                                                params: { project_id: id },
+                                            })
+                                        }
+                                    >
+                                        <Text style={styles.primaryBtnText}>
+                                            {t.create_quotation || 'Create Quotation'}
+                                        </Text>
                                     </TouchableOpacity>
                                 )}
                             </View>

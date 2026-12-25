@@ -86,6 +86,7 @@ export const permissionModule = {
   LOCATION_STOCK: "Location Stock",
   SERIAL_CODES: "Serial Codes",
   PROJECTS: "Projects",
+  PROJECT_QUOTATIONS: "Project Quotations",
   STOCK_COUNTING: "Stock Counting",
   PAYMENT_RECEIPT: "Payment Receipt",
   PURCHASE_ENQUIRY: "Purchase Enquiry",
@@ -1038,6 +1039,19 @@ const permissionsMaster =
         [permissionActions.DELETE]: 8504,
         [permissionActions.APPROVE]: 8505,
         [permissionActions.NOTAPPROVE]: 8506
+      }
+    },
+    {
+      code: 8600,
+      name: permissionModule.PROJECT_QUOTATIONS,
+      permissions: {
+        [permissionActions.VIEW]: 8601,
+        [permissionActions.ADD]: 8602,
+        [permissionActions.EDIT]: 8603,
+        [permissionActions.DELETE]: 8604,
+        [permissionActions.APPROVE]: 8605,
+        [permissionActions.NOTAPPROVE]: 8606,
+        [permissionActions.SENT]: 8607
       }
     }
 
