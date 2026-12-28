@@ -747,7 +747,7 @@ const ProjectQuotationFormScreen: React.FC<ProjectQuotationFormScreenProps> = ({
                         )}
 
                         {/* View Footer Actions */}
-                        {isReadOnly && (canSend || canReject || canApprove) && (
+                        {isReadOnly && (canSend || canReject || canApprove || Number(quotationData?.quotation_status_id) === 3) && (
                             <View style={styles.footerRow}>
                                 {canSend && (
                                     <TouchableOpacity style={[styles.outlineBtn, { flex: 1, alignItems: 'center' }]} onPress={() => confirmAction('send')}>
@@ -762,6 +762,24 @@ const ProjectQuotationFormScreen: React.FC<ProjectQuotationFormScreenProps> = ({
                                 {canApprove && (
                                     <TouchableOpacity style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]} onPress={() => confirmAction('approve')}>
                                         <Text style={styles.primaryBtnText}>{t.approve || 'Approve'}</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {Number(quotationData?.quotation_status_id) === 3 && quotationData?.bom?.bom_id &&
+                                    hasPermission(permissionModule.PROJECT_BOM, permissionActions.VIEW) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() => router.push({ pathname: ROUTES.MAIN.PROJECT_BOM_FORM as any, params: { id: quotationData.bom.bom_id, mode: 'view' } })}
+                                    >
+                                        <Text style={styles.primaryBtnText}>{t.view_bom || 'View BOM'}</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {Number(quotationData?.quotation_status_id) === 3 && !quotationData?.bom?.bom_id &&
+                                    hasPermission(permissionModule.PROJECT_BOM, permissionActions.ADD) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() => router.push({ pathname: ROUTES.MAIN.NEW_PROJECT_BOM as any, params: { project_id: quotationData.project_id } })}
+                                    >
+                                        <Text style={styles.primaryBtnText}>{t.create_bom || 'Create BOM'}</Text>
                                     </TouchableOpacity>
                                 )}
                             </View>

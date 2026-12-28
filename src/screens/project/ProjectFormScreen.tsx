@@ -1241,6 +1241,34 @@ const ProjectFormScreen: React.FC<ProjectFormScreenProps> = ({ isNew = false }) 
                                         </Text>
                                     </TouchableOpacity>
                                 )}
+                                {Number(projectData?.quotation?.quotation_status_id) === 3 && projectData?.bom?.bom_id &&
+                                    hasPermission(permissionModule.PROJECT_BOM, permissionActions.VIEW) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: ROUTES.MAIN.PROJECT_BOM_FORM as any,
+                                                params: { id: projectData.bom.bom_id, mode: 'view' },
+                                            })
+                                        }
+                                    >
+                                        <Text style={styles.primaryBtnText}>{t.view_bom || 'View BOM'}</Text>
+                                    </TouchableOpacity>
+                                )}
+                                {Number(projectData?.quotation?.quotation_status_id) === 3 && !projectData?.bom?.bom_id &&
+                                    hasPermission(permissionModule.PROJECT_BOM, permissionActions.ADD) && (
+                                    <TouchableOpacity
+                                        style={[styles.primaryBtn, { flex: 1, alignItems: 'center', backgroundColor: selectedTheme.primary }]}
+                                        onPress={() =>
+                                            router.push({
+                                                pathname: ROUTES.MAIN.NEW_PROJECT_BOM as any,
+                                                params: { project_id: id },
+                                            })
+                                        }
+                                    >
+                                        <Text style={styles.primaryBtnText}>{t.create_bom || 'Create BOM'}</Text>
+                                    </TouchableOpacity>
+                                )}
                             </View>
                         )}
 

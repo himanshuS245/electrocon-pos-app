@@ -73,6 +73,7 @@ export const validateSaleSerialCode = async (payload: {
     so_item_id?: string | null;
     dc_item_id?: string | null;
     draft_id?: string | null;
+    bom_item_id?: string | null;
     mode?: string;
 }) => {
     const response = await API.post(`/serial_code/validate-sale`, payload);

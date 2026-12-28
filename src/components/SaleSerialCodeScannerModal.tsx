@@ -35,13 +35,14 @@ interface SaleSerialCodeScannerModalProps {
     onHide: () => void;
     productName?: string;
     qty: number;
-    mode?: 'so' | 'direct_so' | 'global_so' | 'dc';
+    mode?: 'so' | 'direct_so' | 'global_so' | 'dc' | 'bom';
     storeId?: string | null;
     storeStockId?: string | null;
     variantId?: string | null;
     soItemId?: string | null;
     dcItemId?: string | null;
     draftId?: string | null;
+    bomItemId?: string | null;
     initialCodes?: (SaleSerialCodeEntry | string)[];
     initialRemovedCodes?: string[];
     apiMode?: boolean;
@@ -83,6 +84,7 @@ const SaleSerialCodeScannerModal: React.FC<SaleSerialCodeScannerModalProps> = ({
     soItemId = null,
     dcItemId = null,
     draftId = null,
+    bomItemId = null,
     initialCodes = [],
     initialRemovedCodes = [],
     apiMode = false,
@@ -210,7 +212,8 @@ const SaleSerialCodeScannerModal: React.FC<SaleSerialCodeScannerModalProps> = ({
                 so_item_id: soItemId || null,
                 dc_item_id: dcItemId || null,
                 draft_id: draftId || null,
-                mode: mode === 'dc' ? 'dc' : 'so',
+                bom_item_id: bomItemId || null,
+                mode: mode === 'dc' ? 'dc' : mode === 'bom' ? 'bom' : 'so',
             });
             const check = res?.data;
             if (!check || check.valid === false) {

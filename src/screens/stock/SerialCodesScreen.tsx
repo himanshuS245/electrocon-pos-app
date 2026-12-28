@@ -161,6 +161,7 @@ const SerialCodesScreen: React.FC = () => {
                         sku_number: trimmed,
                         store_id: storeId,
                         stock_mode: 0,
+                        allow_all_serials: true,
                     })
                 );
                 if (fetchItemDataBySKU.fulfilled.match(res)) {
@@ -174,6 +175,12 @@ const SerialCodesScreen: React.FC = () => {
                         setShowOptions(true);
                     }
                 } else {
+                    const errMsg =
+                        (typeof res.payload === 'string' ? res.payload : (res.payload as any)?.message) ||
+                        (res as any)?.error?.message;
+                    if (errMsg) {
+                        Toast.show({ type: 'error', text1: errMsg });
+                    }
                     setSkuOptions([]);
                     setShowOptions(true);
                 }
@@ -308,7 +315,15 @@ const SerialCodesScreen: React.FC = () => {
                     </View>
                     <View style={styles.metaItem}>
                         <Text style={styles.metaLabel}>{t.so_number || 'SO #'}</Text>
-                        <Text style={styles.metaValue}>{item.so_number || '-'}</Text>
+                        <Text style={styles.metaValue}>
+                            {[
+                                item.so_number || null,
+                                item.bom_number ? `BOM: ${item.bom_number}` : null,
+                                item.draft_number ? `Draft: ${item.draft_number}` : null,
+                            ]
+                                .filter(Boolean)
+                                .join(' / ') || '-'}
+                        </Text>
                     </View>
                     <View style={styles.metaItem}>
                         <Text style={styles.metaLabel}>{t.dc_number || 'DC #'}</Text>
