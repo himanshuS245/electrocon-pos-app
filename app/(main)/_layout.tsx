@@ -330,6 +330,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             { label: s?.companies || 'Companies', icon: 'office-building', route: '/masters/companies', permission: hasPermission(permissionModule.COMPANIES, permissionActions.VIEW) },
             { label: s?.stores || 'Stores', icon: 'store', route: ROUTES.MAIN.STORE, permission: hasPermission(permissionModule.STORES, permissionActions.VIEW) },
             { label: s?.uom || 'UOM', icon: 'ruler', route: ROUTES.MAIN.UOM, permission: hasPermission(permissionModule.UOM, permissionActions.VIEW) },
+            { label: s?.bom_templates || 'BOM Templates', icon: 'file-tree-outline', route: ROUTES.MAIN.BOM_TEMPLATES, permission: hasPermission(permissionModule.BOM_TEMPLATES, permissionActions.VIEW) },
             { label: s?.financial_year || 'Financial Year', icon: 'calendar-range', route: ROUTES.MAIN.FINANCIAL_YEAR, permission: hasPermission(permissionModule.FINANCIAL_YEAR, permissionActions.VIEW) },
             { label: s?.bin_locations || 'Bin Location', icon: 'map-marker-multiple', route: ROUTES.MAIN.BIN_LOCATION, permission: hasPermission(permissionModule.BIN_LOCATIONS, permissionActions.VIEW) },
             { label: s?.product_gst_revised || 'Product GST Revised', icon: 'percent', route: ROUTES.MAIN.PRODUCT_GST_REVISED, permission: hasPermission(permissionModule.PRODUCT_GST_REVISED, permissionActions.VIEW) },

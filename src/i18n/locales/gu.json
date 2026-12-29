@@ -474,7 +474,8 @@
     "serial_codes": "સિરિયલ કોડ",
     "projects": "પ્રોજેક્ટ્સ",
     "project_quotations": "પ્રોજેક્ટ કોટેશન",
-    "project_bom": "પ્રોજેક્ટ BOM"
+    "project_bom": "પ્રોજેક્ટ BOM",
+    "bom_templates": "BOM ટેમ્પલેટ"
   },
   "inward_report": {
     "discount": "છૂટ",
@@ -4101,5 +4102,40 @@
     "project_not_found": "પ્રોજેક્ટ મળ્યો નથી.",
     "bom_exists": "આ પ્રોજેક્ટ માટે BOM પહેલેથી અસ્તિત્વમાં છે.",
     "quotation_not_approved": "BOM બનાવતાં પહેલાં કોટેશન મંજૂર હોવું જોઈએ."
+  },
+  "bom_template": {
+    "bom_templates_title": "BOM ટેમ્પલેટ",
+    "new_template": "નવું ટેમ્પલેટ",
+    "template_details": "BOM ટેમ્પલેટ વિગતો",
+    "template_name": "ટેમ્પલેટનું નામ",
+    "template_name_placeholder": "દા.ત. ગેમિંગ પીસી સ્ટાન્ડર્ડ",
+    "company": "કંપની",
+    "select_company": "કંપની પસંદ કરો",
+    "finished_variant": "તૈયાર પ્રોડક્ટ વેરિયન્ટ",
+    "search_finished_variant_placeholder": "તૈયાર વેરિયન્ટ શોધો અને Enter દબાવો...",
+    "search_component_placeholder": "ઘટક વેરિયન્ટ શોધો અને Enter દબાવો...",
+    "product_variant": "પ્રોડક્ટ / વેરિયન્ટ",
+    "output_qty": "આઉટપુટ જથ્થો",
+    "output_uom": "આઉટપુટ એકમ (UOM)",
+    "uom": "એકમ (UOM)",
+    "select_uom": "એકમ પસંદ કરો",
+    "qty": "જથ્થો",
+    "components": "ઘટકો",
+    "add_component": "ઘટક ઉમેરો",
+    "remarks": "નોંધ",
+    "enter_remarks": "નોંધ દાખલ કરો",
+    "created_by": "દ્વારા બનાવેલ",
+    "updated_on": "અપડેટ તારીખ",
+    "search_placeholder": "ટેમ્પલેટ નામ, વેરિયન્ટ શોધો...",
+    "no_templates_found": "કોઈ BOM ટેમ્પલેટ મળ્યું નથી.",
+    "no_items_added": "હજી સુધી કોઈ ઘટક ઉમેરવામાં આવ્યું નથી.",
+    "no_variants_found": "કોઈ મળતું વેરિયન્ટ મળ્યું નથી.",
+    "not_found": "BOM ટેમ્પલેટ મળ્યું નથી.",
+    "fetch_failed": "BOM ટેમ્પલેટ લોડ કરવામાં નિષ્ફળ.",
+    "self_reference_error": "ટેમ્પલેટમાં તેનું પોતાનું તૈયાર વેરિયન્ટ ઘટક તરીકે ઉમેરી શકાય નહીં.",
+    "confirm_delete": "શું તમે ખરેખર આ BOM ટેમ્પલેટ કાઢી નાખવા માંગો છો?",
+    "created_success": "BOM ટેમ્પલેટ સફળતાપૂર્વક બનાવવામાં આવ્યું.",
+    "updated_success": "BOM ટેમ્પલેટ સફળતાપૂર્વક અપડેટ કરવામાં આવ્યું.",
+    "deleted_success": "BOM ટેમ્પલેટ સફળતાપૂર્વક કાઢી નાખવામાં આવ્યું."
   }
 }
