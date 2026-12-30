@@ -279,7 +279,7 @@ const ProjectBomFormScreen: React.FC<ProjectBomFormScreenProps> = ({ isNew = fal
                     uom_code: defaultUom?.uom_code || opt.base_uom_code || '',
                     base_uom_code: opt.base_uom_code || defaultUom?.uom_code || '',
                     is_decimal_allow: defaultUom?.is_decimal_allow ?? 0,
-                    qty: String(opt.quantity && Number(opt.quantity) > 0 ? opt.quantity : 1),
+                    qty: '1',
                     physical_qty: Number(opt.total_quantity ?? 0),
                     live_reserved_qty: Number(opt.reserved ?? 0),
                     available_qty: Number(opt.store_stock_quantity ?? opt.quantity ?? 0),

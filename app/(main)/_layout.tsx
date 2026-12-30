@@ -271,6 +271,7 @@ const NavigationDrawer: React.FC<NavigationDrawerProps> = ({
             { label: s?.projects || 'Projects', icon: 'briefcase-outline', route: ROUTES.MAIN.PROJECTS, permission: hasPermission(permissionModule.PROJECTS, permissionActions.VIEW) },
             { label: s?.project_quotations || 'Project Quotations', icon: 'file-document-edit-outline', route: ROUTES.MAIN.PROJECT_QUOTATIONS, permission: hasPermission(permissionModule.PROJECT_QUOTATIONS, permissionActions.VIEW) },
             { label: s?.project_bom || 'Project BOM', icon: 'clipboard-list-outline', route: ROUTES.MAIN.PROJECT_BOMS, permission: hasPermission(permissionModule.PROJECT_BOM, permissionActions.VIEW) },
+            { label: s?.production || 'Production', icon: 'factory', route: ROUTES.MAIN.PRODUCTIONS, permission: hasPermission(permissionModule.PRODUCTION, permissionActions.VIEW) },
             { label: s?.stock_counting || 'Stock Counting', icon: 'counter', route: ROUTES.MAIN.STOCK_COUNTING, permission: hasPermission(permissionModule.STOCK_COUNTING, permissionActions.VIEW) },
             { label: s?.msl || s?.minimum_stock_limit || 'Min Stock Limit (MSL)', icon: 'package-down', route: ROUTES.MAIN.MSL, permission: hasPermission(permissionModule.MSL, permissionActions.VIEW) },
             { label: s?.payment_receipt || 'Payment Receipt', icon: 'receipt', route: '/inventory/payment-receipt', permission: hasPermission(permissionModule.PAYMENT_RECEIPT, permissionActions.VIEW) },

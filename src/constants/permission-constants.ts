@@ -89,6 +89,7 @@ export const permissionModule = {
   PROJECT_QUOTATIONS: "Project Quotations",
   PROJECT_BOM: "Project BOM",
   BOM_TEMPLATES: "BOM Templates",
+  PRODUCTION: "Production",
   STOCK_COUNTING: "Stock Counting",
   PAYMENT_RECEIPT: "Payment Receipt",
   PURCHASE_ENQUIRY: "Purchase Enquiry",
@@ -1076,6 +1077,17 @@ const permissionsMaster =
         [permissionActions.ADD]: 8802,
         [permissionActions.EDIT]: 8803,
         [permissionActions.DELETE]: 8804
+      }
+    },
+    {
+      code: 8900,
+      name: permissionModule.PRODUCTION,
+      permissions: {
+        [permissionActions.VIEW]: 8901,
+        [permissionActions.ADD]: 8902,
+        [permissionActions.EDIT]: 8903,
+        [permissionActions.DELETE]: 8904,
+        [permissionActions.APPROVE]: 8905
       }
     }
 

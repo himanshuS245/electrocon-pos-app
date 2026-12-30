@@ -55,7 +55,9 @@ const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
     NEW: { bg: '#DBEAFE', text: '#1D4ED8' },
     PENDING_APPROVAL: { bg: '#FEF3C7', text: '#B45309' },
     IN_STOCK: { bg: '#DCFCE7', text: '#15803D' },
+    RESERVED: { bg: '#FEF3C7', text: '#B45309' },
     SOLD: { bg: '#FEE2E2', text: '#B91C1C' },
+    CONSUMED: { bg: '#E0E7FF', text: '#3730A3' },
     RETURNED: { bg: '#FEF3C7', text: '#B45309' },
     DAMAGED: { bg: '#FEE2E2', text: '#B91C1C' },
 };
