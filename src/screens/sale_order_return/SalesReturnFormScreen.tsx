@@ -42,6 +42,8 @@ import SOReturnItemCard from './components/SOReturnItemCard';
 import AddSOReturnItemModal from './components/AddSOReturnItemModal';
 import SOReturnActivityModal from './components/SOReturnActivityModal';
 import EditSOReturnModal from '../salesOrder/components/EditSOReturnModal';
+import ReturnSerialCodeModal from '@/src/components/ReturnSerialCodeModal';
+import { getSerialCodesBySoReturn } from '@/src/services/serialCodeService';
 
 import PermissionGuard from '@components/PermissionGuard';
 import VipDiscountInfo from '@components/VipDiscountInfo';
@@ -70,6 +72,33 @@ const SalesReturnFormScreen = () => {
     const [headerExpanded, setHeaderExpanded] = useState(false);
     const [includeImage, setIncludeImage] = useState(false);
     const [editModalVisible, setEditModalVisible] = useState(false);
+    const [serialModal, setSerialModal] = useState<{ visible: boolean; rowIndex: number | null }>({ visible: false, rowIndex: null });
+    const [serialCodesMap, setSerialCodesMap] = useState<Record<string, any[]>>({});
+
+    const fetchReturnSerialCodes = useCallback(async () => {
+        if (!id) {
+            setSerialCodesMap({});
+            return;
+        }
+        try {
+            const res = await getSerialCodesBySoReturn(id as string);
+            setSerialCodesMap(res?.data?.by_so_return_item || {});
+        } catch {
+            // ignore non-blocking error
+        }
+    }, [id]);
+
+    useEffect(() => {
+        if (id) fetchReturnSerialCodes();
+    }, [id, fetchReturnSerialCodes]);
+
+    const getRowSerialCodes = (row: any) => {
+        if (Array.isArray(row?.serial_codes)) return row.serial_codes;
+        if (row?.so_return_item_id && Array.isArray(serialCodesMap[row.so_return_item_id])) {
+            return serialCodesMap[row.so_return_item_id];
+        }
+        return [];
+    };
 
     const isSameState = useMemo(() => {
         if (!soReturnData) return true;
@@ -176,9 +205,40 @@ const SalesReturnFormScreen = () => {
             {
                 field: "quantity",
                 header: t.return_qty,
-                body: (rowData: any) => (
-                    <Text>{Utils.QUANTITY_DECIMAL(rowData?.quantity || 0)} {rowData?.uom_code}</Text>
-                )
+                body: (rowData: any) => {
+                    const rowCodes = getRowSerialCodes(rowData);
+                    const qtyNum = Number(rowData?.quantity || 0);
+                    const isIntQty = Number.isFinite(qtyNum) && qtyNum > 0 && Math.abs(qtyNum - Math.round(qtyNum)) < 1e-9;
+                    const canEditView = Boolean(soReturnData?.config?.edit);
+                    const showBtn = rowCodes.length > 0 || (canEditView && isIntQty);
+                    return (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text>{Utils.QUANTITY_DECIMAL(rowData?.quantity || 0)} {rowData?.uom_code}</Text>
+                            {showBtn && (
+                                <TouchableOpacity
+                                    onPress={() => {
+                                        const idx = items.findIndex((x: any) => x.so_return_item_id === rowData?.so_return_item_id);
+                                        if (idx >= 0) setSerialModal({ visible: true, rowIndex: idx });
+                                    }}
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        gap: 2,
+                                        paddingHorizontal: 5,
+                                        paddingVertical: 2,
+                                        borderRadius: 6,
+                                        borderWidth: 1,
+                                        borderColor: rowCodes.length > 0 ? '#93C5FD' : '#CBD5E1',
+                                        backgroundColor: rowCodes.length > 0 ? '#EFF6FF' : '#FFFFFF',
+                                    }}
+                                >
+                                    <MaterialCommunityIcons name="qrcode" size={14} color={rowCodes.length > 0 ? '#1D4ED8' : '#475569'} />
+                                    {rowCodes.length > 0 && <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>{rowCodes.length}</Text>}
+                                </TouchableOpacity>
+                            )}
+                        </View>
+                    );
+                }
             },
             { field: "reason_name", header: t.reason },
             { field: "unit_price", header: t.price, body: (rowData: any) => Utils.RupeesDisplay(rowData?.unit_price) },
@@ -684,6 +744,9 @@ const SalesReturnFormScreen = () => {
                             onDelete={() => handleDeleteItem(item, index)}
                             reasons={damageReasons}
                             isSameState={isSameState}
+                            serialCount={getRowSerialCodes(item).length}
+                            canEditSerial={true}
+                            onOpenSerialModal={() => setSerialModal({ visible: true, rowIndex: index })}
                         />
                     ) : undefined}
                     onNewPress={isEdit ? () => setModalVisible(true) : undefined}
@@ -896,6 +959,40 @@ const SalesReturnFormScreen = () => {
                     editSOReturnId={id}
                     onSuccess={() => loadData()}
                 />
+
+                {(() => {
+                    const activeRow = serialModal.rowIndex !== null ? items[serialModal.rowIndex] : null;
+                    const isApiMode = !isEdit && Boolean(activeRow?.so_return_item_id);
+                    const canEditModal = isEdit || Boolean(soReturnData?.config?.edit);
+                    return (
+                        <ReturnSerialCodeModal
+                            visible={serialModal.visible && Boolean(activeRow)}
+                            onHide={() => setSerialModal({ visible: false, rowIndex: null })}
+                            type="so_return"
+                            productName={activeRow?.product_variant_name || ''}
+                            qty={Number(activeRow?.quantity || 0)}
+                            dcItemId={activeRow?.dc_item_id || null}
+                            returnItemId={activeRow?.so_return_item_id || null}
+                            initialCodes={activeRow ? getRowSerialCodes(activeRow) : []}
+                            initialRemovedCodes={activeRow?.removed_serial_codes || []}
+                            apiMode={isApiMode}
+                            canEdit={canEditModal}
+                            onSaveLocal={({ codes, removedCodes }) => {
+                                if (serialModal.rowIndex === null) return;
+                                setItems((prev: any[]) =>
+                                    prev.map((it: any, i: number) =>
+                                        i === serialModal.rowIndex
+                                            ? { ...it, serial_codes: codes, removed_serial_codes: removedCodes }
+                                            : it
+                                    )
+                                );
+                            }}
+                            onSavedApi={() => {
+                                fetchReturnSerialCodes();
+                            }}
+                        />
+                    );
+                })()}
             </PageContainer>
         </PermissionGuard>
     );

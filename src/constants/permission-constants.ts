@@ -84,6 +84,7 @@ export const permissionModule = {
   DASHBOARD: "Dashboard",
   STOCK: "Stock",
   LOCATION_STOCK: "Location Stock",
+  SERIAL_CODES: "Serial Codes",
   STOCK_COUNTING: "Stock Counting",
   PAYMENT_RECEIPT: "Payment Receipt",
   PURCHASE_ENQUIRY: "Purchase Enquiry",
@@ -276,6 +277,13 @@ const permissionsMaster =
         [permissionActions.HISTORY]: 8307,
         // Cart -> Direct Sale Draft (cart list / cart page button)
         [permissionActions.CONVERT_FROM_CART]: 8308
+      }
+    },
+    {
+      code: 8400,
+      name: permissionModule.SERIAL_CODES,
+      permissions: {
+        [permissionActions.VIEW]: 8401
       }
     },
     {

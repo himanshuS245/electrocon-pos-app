@@ -21,6 +21,8 @@ import usePermission from '@/src/hooks/use-permission';
 import DCItemCard from './components/DCItemCard';
 import AddDcItemModal from './components/AddDcItemModal';
 import DeliveryChallanActivityModal from './components/DeliveryChallanActivityModal';
+import SaleSerialCodeScannerModal from '@/src/components/SaleSerialCodeScannerModal';
+import { getSerialCodesByDc } from '@/src/services/serialCodeService';
 import CommonDataTable from '@/src/components/CommonDataTable';
 import { GRID_NAMES, receipt_const } from '@/src/constants/common-constants';
 import { useReceiptActions } from '@/src/hooks/useReceiptActions';
@@ -63,6 +65,31 @@ const DeliveryChallanDetailsScreen = () => {
     const [includeImage, setIncludeImage] = useState(false);
     const [visible, setVisible] = useState(false);
     const [activityFlag, setActivityFlag] = useState(false);
+    const [scannerVisible, setScannerVisible] = useState(false);
+    const [scannerRowIndex, setScannerRowIndex] = useState<number | null>(null);
+    const [serialCodesByDcItem, setSerialCodesByDcItem] = useState<Record<string, any[]>>({});
+
+    const isDcCompleted = Number(dcData?.is_reduce) === 1 || Number(dcData?.dc_status_id) === -1;
+
+    const getRowSerialCodes = (row: any) => {
+        if (Array.isArray(row?.serial_codes)) return row.serial_codes;
+        if (row?.dc_item_id && Array.isArray(serialCodesByDcItem[row.dc_item_id])) {
+            return serialCodesByDcItem[row.dc_item_id];
+        }
+        return [];
+    };
+
+    useEffect(() => {
+        if (!id) return;
+        (async () => {
+            try {
+                const res = await getSerialCodesByDc(id as string);
+                setSerialCodesByDcItem(res?.data?.by_dc_item || {});
+            } catch {
+                // ignore non-blocking fetch
+            }
+        })();
+    }, [id]);
     const [detailsExpanded, setDetailsExpanded] = useState(false);
     const [completeLoading, setCompleteLoading] = useState(false);
 
@@ -413,16 +440,26 @@ const DeliveryChallanDetailsScreen = () => {
                     showNewButton={isEdit}
                     newButtonLabel={t.add_dc_items || 'Add DC Items'}
                     onNewPress={() => isEdit && setVisible(true)}
-                    renderCard={(item, index, config) => (
-                        <DCItemCard
-                            key={index}
-                            item={item}
-                            mode={mode as any}
-                            onItemChange={(_, field, val) => handleItemChange(index, field, val)}
-                            onDelete={handleItemDelete}
-                            config={config}
-                        />
-                    )}
+                    renderCard={(item, index, config) => {
+                        const rowCodes = getRowSerialCodes(item);
+                        const count = rowCodes.length || Number(item?.scanned_code_count || 0);
+                        return (
+                            <DCItemCard
+                                key={index}
+                                item={item}
+                                mode={mode as any}
+                                showScanButton={isEdit || Boolean(item?.dc_item_id)}
+                                scannedCodeCount={count}
+                                onScanPress={() => {
+                                    setScannerRowIndex(index);
+                                    setScannerVisible(true);
+                                }}
+                                onItemChange={(_, field, val) => handleItemChange(index, field, val)}
+                                onDelete={handleItemDelete}
+                                config={config}
+                            />
+                        );
+                    }}
                     ListHeaderComponent={
                         <Surface style={inventoryStyles.headerCard} elevation={1}>
                             <View style={inventoryStyles.infoCardHeader}>
@@ -547,6 +584,64 @@ const DeliveryChallanDetailsScreen = () => {
                 onClose={() => setActivityFlag(false)}
                 dcId={id as string}
             />
+
+            {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (
+                <SaleSerialCodeScannerModal
+                    visible={scannerVisible}
+                    onHide={() => {
+                        setScannerVisible(false);
+                        setScannerRowIndex(null);
+                    }}
+                    productName={items[scannerRowIndex]?.item_name || items[scannerRowIndex]?.product_variant_name || ''}
+                    qty={Number(items[scannerRowIndex]?.delivery_qty || 0)}
+                    mode="dc"
+                    storeId={dcData?.store_id || null}
+                    storeStockId={items[scannerRowIndex]?.store_stock_id || null}
+                    variantId={items[scannerRowIndex]?.variant_id || null}
+                    soItemId={items[scannerRowIndex]?.so_item_id || null}
+                    dcItemId={items[scannerRowIndex]?.dc_item_id || null}
+                    initialCodes={getRowSerialCodes(items[scannerRowIndex])}
+                    initialRemovedCodes={items[scannerRowIndex]?.removed_serial_codes || []}
+                    apiMode={!isEdit && !isDcCompleted && Boolean(items[scannerRowIndex]?.dc_item_id)}
+                    canEdit={!isDcCompleted && hasPermission(permissionModule.DELIVERY_CHALLAN, permissionActions.EDIT)}
+                    onSaveLocal={({ codes, removedCodes }) => {
+                        setItems((prev: any[]) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: codes,
+                                        removed_serial_codes: removedCodes,
+                                        scanned_code_count: codes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                    onSavedApi={(data) => {
+                        const updatedCodes = Array.isArray(data?.codes) ? data.codes : [];
+                        const targetId = items[scannerRowIndex]?.dc_item_id;
+                        if (targetId) {
+                            setSerialCodesByDcItem((prev) => ({
+                                ...prev,
+                                [targetId]: updatedCodes,
+                            }));
+                        }
+                        setItems((prev: any[]) =>
+                            prev.map((row, idx) =>
+                                idx === scannerRowIndex
+                                    ? {
+                                        ...row,
+                                        serial_codes: updatedCodes,
+                                        removed_serial_codes: [],
+                                        scanned_code_count: updatedCodes.length,
+                                    }
+                                    : row
+                            )
+                        );
+                    }}
+                />
+            )}
         </PageContainer>
     );
 };

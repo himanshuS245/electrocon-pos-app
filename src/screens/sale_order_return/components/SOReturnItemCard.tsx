@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { AppText as Text } from '@components/AppText';
 import { Utils } from '@services';
 import { theme } from '@theme';
@@ -23,6 +24,9 @@ interface SOReturnItemCardProps {
     config?: any;
     onDelete?: (item: any) => void;
     onGetConvertedQty?: (item: any) => void;
+    serialCount?: number;
+    canEditSerial?: boolean;
+    onOpenSerialModal?: (item: any) => void;
 }
 
 const SOReturnItemCard: React.FC<SOReturnItemCardProps> = ({
@@ -34,8 +38,13 @@ const SOReturnItemCard: React.FC<SOReturnItemCardProps> = ({
     errors = {},
     config = {},
     onDelete,
-    onGetConvertedQty
+    onGetConvertedQty,
+    serialCount = 0,
+    canEditSerial = false,
+    onOpenSerialModal
 }) => {
+    const qtyNum = Number(item.quantity || 0);
+    const isIntQty = Number.isFinite(qtyNum) && qtyNum > 0 && Math.abs(qtyNum - Math.round(qtyNum)) < 1e-9;
     const isEdit = mode === 'edit';
     const selectedTheme = useSelector(userTheme);
     const t = useSelector(currentScreenLangData('sale_return'));
@@ -97,7 +106,28 @@ const SOReturnItemCard: React.FC<SOReturnItemCardProps> = ({
                     </View>
                     <View style={localStyles.infoItem}>
                         <Text style={localStyles.infoLabelText}>{t.return_qty}</Text>
-                        <Text style={localStyles.infoValueText}>{Utils.QUANTITY_DECIMAL(item.quantity)} {item.uom_code}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                            <Text style={localStyles.infoValueText}>{Utils.QUANTITY_DECIMAL(item.quantity)} {item.uom_code}</Text>
+                            {onOpenSerialModal && (serialCount > 0 || (canEditSerial && isIntQty)) && (
+                                <TouchableOpacity
+                                    onPress={() => onOpenSerialModal(item)}
+                                    style={{
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        gap: 3,
+                                        paddingHorizontal: 6,
+                                        paddingVertical: 2,
+                                        borderRadius: 6,
+                                        borderWidth: 1,
+                                        borderColor: serialCount > 0 ? '#93C5FD' : '#CBD5E1',
+                                        backgroundColor: serialCount > 0 ? '#EFF6FF' : '#FFFFFF',
+                                    }}
+                                >
+                                    <MaterialCommunityIcons name="qrcode" size={14} color={serialCount > 0 ? '#1D4ED8' : '#475569'} />
+                                    {serialCount > 0 && <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>{serialCount}</Text>}
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     </View>
                     <View style={localStyles.infoItem}>
                         <Text style={localStyles.infoLabelText}>{t.price}</Text>
@@ -207,20 +237,52 @@ const SOReturnItemCard: React.FC<SOReturnItemCardProps> = ({
                 {isVisible('quantity') && (
                     <View style={{ flex: 1 }}>
                         <Text style={localStyles.customLabel}>{t.return_qty || 'Return Qty'}</Text>
-                        <InputNumber
-                            label=""
-                            value={item.quantity}
-                            onChangeText={(val) => {
-                                onItemChange?.(item, 'quantity', val);
-                                onGetConvertedQty?.({ ...item, quantity: val });
-                            }}
-                            placeholder="0"
-                            dense={true}
-                            allowDecimal={Utils.getAllowDecimal(item)}
-                            error={errors[`${item.dc_item_id}_${item.variant_id}_quantity`] || item.errors?.quantity}
-                            style={localStyles.customInput}
-                            outlineStyle={{ borderRadius: 10, borderColor: '#E2E8F0' }}
-                        />
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                            <View style={{ flex: 1 }}>
+                                <InputNumber
+                                    label=""
+                                    value={item.quantity}
+                                    onChangeText={(val) => {
+                                        onItemChange?.(item, 'quantity', val);
+                                        onGetConvertedQty?.({ ...item, quantity: val });
+                                    }}
+                                    placeholder="0"
+                                    dense={true}
+                                    allowDecimal={Utils.getAllowDecimal(item)}
+                                    error={errors[`${item.dc_item_id}_${item.variant_id}_quantity`] || item.errors?.quantity}
+                                    style={localStyles.customInput}
+                                    outlineStyle={{ borderRadius: 10, borderColor: '#E2E8F0' }}
+                                />
+                            </View>
+                            {onOpenSerialModal && (
+                                <TouchableOpacity
+                                    disabled={!isIntQty}
+                                    onPress={() => onOpenSerialModal(item)}
+                                    style={{
+                                        height: 38,
+                                        minWidth: 34,
+                                        paddingHorizontal: 6,
+                                        borderRadius: 8,
+                                        borderWidth: 1,
+                                        borderColor: !isIntQty ? '#E2E8F0' : (serialCount > 0 ? '#93C5FD' : '#CBD5E1'),
+                                        backgroundColor: !isIntQty ? '#F8FAFC' : (serialCount > 0 ? '#EFF6FF' : '#FFFFFF'),
+                                        flexDirection: 'row',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        gap: 2,
+                                    }}
+                                >
+                                    <MaterialCommunityIcons
+                                        name="qrcode"
+                                        size={16}
+                                        color={!isIntQty ? '#94A3B8' : (serialCount > 0 ? '#1D4ED8' : '#475569')}
+                                    />
+                                    {serialCount > 0 && (
+                                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#1D4ED8' }}>{serialCount}</Text>
+                                    )}
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     </View>
                 )}
                 {isVisible('unit_price') && (

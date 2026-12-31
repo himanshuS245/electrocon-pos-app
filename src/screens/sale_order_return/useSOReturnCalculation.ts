@@ -262,6 +262,9 @@ export const prepareItemPayload = (items: any[]) => {
             cgst_amt: toCurrency(item.cgst_amt || 0, true),
             sgst_amt: toCurrency(item.sgst_amt || 0, true),
             igst_amt: toCurrency(item.igst_amt || 0, true),
+
+            ...(Array.isArray(item.serial_codes) ? { serial_codes: item.serial_codes } : {}),
+            ...(Array.isArray(item.removed_serial_codes) ? { removed_serial_codes: item.removed_serial_codes } : {}),
         }));
 };
 

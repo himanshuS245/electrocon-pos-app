@@ -35,6 +35,7 @@ import { permissionActions, permissionModule } from '@constants/permission-const
 import VipDiscountInfo from '@components/VipDiscountInfo';
 import AppSwitch from '@components/AppSwitch';
 import { formatSignedRoundOff } from '@/src/helpers/decimalHelper';
+import ReturnSerialCodeModal from '@/src/components/ReturnSerialCodeModal';
 
 const NewSalesReturnFormScreen = () => {
     const dispatch = useDispatch<AppDispatch>();
@@ -57,6 +58,7 @@ const NewSalesReturnFormScreen = () => {
     const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
     const [selectedStore, setSelectedStore] = useState<any>(null);
     const [modalVisible, setModalVisible] = useState(false);
+    const [serialModal, setSerialModal] = useState<{ visible: boolean; rowIndex: number | null }>({ visible: false, rowIndex: null });
     const [soStatusIds, setSOStatusIds] = useState<number[]>([]);
     const [submitLoading, setSubmitLoading] = useState(false);
 
@@ -511,7 +513,7 @@ const NewSalesReturnFormScreen = () => {
                         gridColumns={gridColumns}
                         totalRecords={items.length}
                         keyExtractor={(item: any) => `${item.dc_item_id}_${item.variant_id}`}
-                        renderCard={(item: any) => (
+                        renderCard={(item: any, index: number) => (
                             <SOReturnItemCard
                                 item={item}
                                 mode="edit"
@@ -520,6 +522,9 @@ const NewSalesReturnFormScreen = () => {
                                 reasons={reasons}
                                 isSameState={isSameState}
                                 errors={soReturnFormik.errors}
+                                serialCount={Array.isArray(item.serial_codes) ? item.serial_codes.length : 0}
+                                canEditSerial={true}
+                                onOpenSerialModal={() => setSerialModal({ visible: true, rowIndex: index })}
                             />
                         )}
                         showNewButton={!!soReturnFormik.values.so_id}
@@ -538,6 +543,34 @@ const NewSalesReturnFormScreen = () => {
                         so_id={soReturnFormik.values.so_id}
                         title={t.add_item || 'Add Item'}
                     />
+
+                    {(() => {
+                        const activeRow = serialModal.rowIndex !== null ? items[serialModal.rowIndex] : null;
+                        return (
+                            <ReturnSerialCodeModal
+                                visible={serialModal.visible && Boolean(activeRow)}
+                                onHide={() => setSerialModal({ visible: false, rowIndex: null })}
+                                type="so_return"
+                                productName={activeRow?.product_variant_name || ''}
+                                qty={Number(activeRow?.quantity || 0)}
+                                dcItemId={activeRow?.dc_item_id || null}
+                                initialCodes={activeRow?.serial_codes || []}
+                                initialRemovedCodes={activeRow?.removed_serial_codes || []}
+                                apiMode={false}
+                                canEdit={true}
+                                onSaveLocal={({ codes, removedCodes }) => {
+                                    if (serialModal.rowIndex === null) return;
+                                    setItems((prev) =>
+                                        prev.map((it, i) =>
+                                            i === serialModal.rowIndex
+                                                ? { ...it, serial_codes: codes, removed_serial_codes: removedCodes }
+                                                : it
+                                        )
+                                    );
+                                }}
+                            />
+                        );
+                    })()}
                 </View>
             </PageContainer>
         </PermissionGuard>
