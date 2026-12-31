@@ -22,6 +22,8 @@ import DCItemCard from './components/DCItemCard';
 import AddDcItemModal from './components/AddDcItemModal';
 import DeliveryChallanActivityModal from './components/DeliveryChallanActivityModal';
 import SaleSerialCodeScannerModal from '@/src/components/SaleSerialCodeScannerModal';
+import ConfirmDialog from '@components/ConfirmDialog';
+import DcPackagingSection, { DcPackingSummary } from './components/DcPackagingSection';
 import { getSerialCodesByDc } from '@/src/services/serialCodeService';
 import CommonDataTable from '@/src/components/CommonDataTable';
 import { GRID_NAMES, receipt_const } from '@/src/constants/common-constants';
@@ -92,6 +94,12 @@ const DeliveryChallanDetailsScreen = () => {
     }, [id]);
     const [detailsExpanded, setDetailsExpanded] = useState(false);
     const [completeLoading, setCompleteLoading] = useState(false);
+    const [packingSummary, setPackingSummary] = useState<DcPackingSummary>({
+        total_boxes: 0,
+        total_weight_kg: 0,
+        has_unpacked: false,
+    });
+    const [unpackedConfirmVisible, setUnpackedConfirmVisible] = useState(false);
 
     const { calculateRow, calculateSummary, formatSummaryPayload } = useDC();
     const { downloadReceipt, isDownloading } = useReceiptActions();
@@ -257,7 +265,7 @@ const DeliveryChallanDetailsScreen = () => {
         });
     };
 
-    const handleSaveAndComplete = async () => {
+    const executeSaveAndComplete = async () => {
         setCompleteLoading(true);
         try {
             if (mode != "view") {
@@ -277,6 +285,14 @@ const DeliveryChallanDetailsScreen = () => {
         } finally {
             setCompleteLoading(false);
         }
+    };
+
+    const handleSaveAndComplete = async () => {
+        if (packingSummary.total_boxes > 0 && packingSummary.has_unpacked) {
+            setUnpackedConfirmVisible(true);
+            return;
+        }
+        await executeSaveAndComplete();
     };
 
     const isSaveAndApproveVisible = dcData.dc_status_id != -1;
@@ -562,6 +578,15 @@ const DeliveryChallanDetailsScreen = () => {
                     }
                     ListFooterComponent={
                         <View style={{ paddingHorizontal: 16, paddingBottom: 100 }}>
+                            {items.length > 0 && (
+                                <DcPackagingSection
+                                    dcId={id as string}
+                                    dcSingle={dcData}
+                                    dcItems={items}
+                                    isDcCompleted={isDcCompleted}
+                                    onSummaryChange={setPackingSummary}
+                                />
+                            )}
                             {renderSummary()}
                         </View>
                     }
@@ -583,6 +608,16 @@ const DeliveryChallanDetailsScreen = () => {
                 visible={activityFlag}
                 onClose={() => setActivityFlag(false)}
                 dcId={id as string}
+            />
+
+            <ConfirmDialog
+                visible={unpackedConfirmVisible}
+                message={t?.packaging?.unpacked_complete_warning || 'Some items on this Delivery Challan are not packed into boxes yet. Do you want to continue and complete this Delivery Challan anyway?'}
+                onConfirm={async () => {
+                    setUnpackedConfirmVisible(false);
+                    await executeSaveAndComplete();
+                }}
+                onCancel={() => setUnpackedConfirmVisible(false)}
             />
 
             {scannerVisible && scannerRowIndex !== null && items[scannerRowIndex] && (

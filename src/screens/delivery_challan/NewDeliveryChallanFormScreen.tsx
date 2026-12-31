@@ -19,6 +19,9 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DCItemCard from './components/DCItemCard';
 import AddDcItemModal from './components/AddDcItemModal';
+import DcPackagingSection from './components/DcPackagingSection';
+import { getDeliveryChallanItems } from './delivery_challanService';
+import { createDcPackage } from '@/src/services/dcPackageService';
 import { userTheme } from '@store/slices/themeSlice';
 import moment from 'moment';
 import Toast from 'react-native-toast-message';
@@ -78,6 +81,7 @@ interface DcBlock {
     vehicle_no: string;
     delivery_by: string;
     items: DcItem[];
+    packages?: any[];
     summary: any;
     dc_date: string;
 }
@@ -111,6 +115,7 @@ const getEmptyDC = (): DcBlock => ({
     vehicle_no: "",
     delivery_by: "",
     items: [],
+    packages: [],
     summary: { ...initialSummary },
     dc_date: moment().format("YYYY-MM-DD")
 });
@@ -250,6 +255,58 @@ const NewDeliveryChallanFormScreen = () => {
                         if (dc_id && dc.summary) {
                             const summaryPayload = formatSummaryPayload(dc.summary);
                             await dispatch(DCsummary({ dc_id, data: summaryPayload }));
+                        }
+
+                        // Persist draft boxes created on NewDeliveryChallanFormScreen
+                        const draftPkgs = Array.isArray(dc.packages) ? dc.packages : [];
+                        if (dc_id && draftPkgs.length > 0) {
+                            try {
+                                const itemRes = await getDeliveryChallanItems(dc_id);
+                                const createdItems = Array.isArray(itemRes?.data)
+                                    ? itemRes.data
+                                    : (Array.isArray(itemRes?.data?.items) ? itemRes.data.items : []);
+                                const bySoItem: Record<string, string> = {};
+                                const byVariant: Record<string, string> = {};
+                                createdItems.forEach((ci: any) => {
+                                    if (ci.so_item_id) bySoItem[ci.so_item_id] = ci.dc_item_id;
+                                    if (ci.variant_id && !byVariant[ci.variant_id]) byVariant[ci.variant_id] = ci.dc_item_id;
+                                });
+                                for (const pkg of draftPkgs) {
+                                    const mappedItems = (pkg.items || [])
+                                        .map((pi: any) => {
+                                            const realDcItemId = (pi.so_item_id && bySoItem[pi.so_item_id])
+                                                || (pi.variant_id && byVariant[pi.variant_id])
+                                                || null;
+                                            if (!realDcItemId) return null;
+                                            return {
+                                                dc_item_id: realDcItemId,
+                                                qty: Number(pi.qty || 0),
+                                                serial_codes: (pi.serial_codes || [])
+                                                    .map((sc: any) => (typeof sc === 'object' ? sc.code : sc))
+                                                    .filter(Boolean),
+                                            };
+                                        })
+                                        .filter((x: any) => x && x.qty > 0);
+                                    if (mappedItems.length > 0) {
+                                        await createDcPackage(dc_id, {
+                                            package_label: pkg.package_label || null,
+                                            weight_kg: pkg.weight_kg !== undefined ? pkg.weight_kg : null,
+                                            dimensions: pkg.dimensions || null,
+                                            status: pkg.status || 'OPEN',
+                                            remarks: pkg.remarks || null,
+                                            items: mappedItems,
+                                            swap_pairs: [],
+                                        });
+                                    }
+                                }
+                            } catch (pkgErr: any) {
+                                console.error('Failed to save draft packages for DC:', pkgErr);
+                                Toast.show({
+                                    type: 'info',
+                                    text1: 'Packaging Warning',
+                                    text2: pkgErr?.response?.data?.message || 'DC created, but some boxes could not be saved.',
+                                });
+                            }
                         }
                     } else {
                         const error = res as any;
@@ -546,7 +603,21 @@ const NewDeliveryChallanFormScreen = () => {
                                                 />
                                             </View>
                                         }
-                                        ListFooterComponent={null}
+                                        ListFooterComponent={
+                                            dc.items.length > 0 ? (
+                                                <View style={{ marginTop: theme.spacing.m }}>
+                                                    <DcPackagingSection
+                                                        isNew={true}
+                                                        dcSingle={dc}
+                                                        dcItems={dc.items}
+                                                        localPackages={dc.packages || []}
+                                                        onLocalPackagesChange={(nextPkgs) =>
+                                                            formik.setFieldValue(`dcs.${dcIdx}.packages`, nextPkgs)
+                                                        }
+                                                    />
+                                                </View>
+                                            ) : null
+                                        }
                                     />
                                 </Surface>
                             );
