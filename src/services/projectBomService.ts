@@ -65,3 +65,21 @@ export const getBomActivityList = async (payload: {
     const response = await API.post(`/project-bom/activity/list`, payload);
     return response?.data;
 };
+
+export const getTemplatesForProjectBom = async (params: { company_id?: string; project_id?: string } = {}) => {
+    const queryParts: string[] = [];
+    if (params.company_id) queryParts.push(`company_id=${encodeURIComponent(params.company_id)}`);
+    if (params.project_id) queryParts.push(`project_id=${encodeURIComponent(params.project_id)}`);
+    const query = queryParts.length > 0 ? `?${queryParts.join('&')}` : '';
+    const response = await API.get(`/project-bom/templates${query}`);
+    return response?.data;
+};
+
+export const applyBomTemplateToStore = async (payload: {
+    bom_template_id: string;
+    store_id: string;
+    qty: number;
+}) => {
+    const response = await API.post(`/project-bom/apply-template`, payload);
+    return response?.data;
+};

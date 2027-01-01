@@ -31,6 +31,7 @@ import { Utils } from '@/src/services';
 import { AppDispatch, currentScreenLangData, getVariantAllowUOM, userTheme } from '@store';
 import { getProjectById } from '@/src/services/projectService';
 import {
+    applyBomTemplateToStore,
     checkBomStockAvailability,
     createProjectBom,
     deleteProjectBom,
@@ -38,6 +39,7 @@ import {
     getBomActivityList,
     getEligibleProjectsForBom,
     getProjectBomById,
+    getTemplatesForProjectBom,
     reopenProjectBom,
     reserveProjectBom,
     updateProjectBom,
@@ -108,6 +110,12 @@ const ProjectBomFormScreen: React.FC<ProjectBomFormScreenProps> = ({ isNew = fal
     const [activityLoading, setActivityLoading] = useState(false);
     const [activityRows, setActivityRows] = useState<any[]>([]);
     const stockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const [bomTemplates, setBomTemplates] = useState<any[]>([]);
+    const [rowTemplateMap, setRowTemplateMap] = useState<Record<string, string>>({});
+    const [applyingItemKey, setApplyingItemKey] = useState<string | null>(null);
+    const [appliedItemKeys, setAppliedItemKeys] = useState<Record<string, boolean>>({});
+    const [projectItemsExpanded, setProjectItemsExpanded] = useState<boolean>(isNew);
 
     useEffect(() => {
         if (isNew) {
@@ -256,6 +264,181 @@ const ProjectBomFormScreen: React.FC<ProjectBomFormScreenProps> = ({ isNew = fal
     }, [id, isNew, loadBom]);
 
     const activeStoreId = selectedProject?.store_id || bomData?.store_id || null;
+    const activeProjectId = selectedProject?.project_id || bomData?.project_id || projectId || null;
+    const activeCompanyId = selectedProject?.company_id || bomData?.company_id || null;
+
+    useEffect(() => {
+        if (isReadOnly || !activeProjectId) {
+            setBomTemplates([]);
+            return;
+        }
+        let alive = true;
+        (async () => {
+            try {
+                const res = await getTemplatesForProjectBom({
+                    project_id: activeProjectId,
+                    company_id: activeCompanyId || undefined,
+                });
+                if (alive) setBomTemplates(Array.isArray(res?.data) ? res.data : []);
+            } catch {
+                if (alive) setBomTemplates([]);
+            }
+        })();
+        return () => {
+            alive = false;
+        };
+    }, [isReadOnly, activeProjectId, activeCompanyId]);
+
+    const projectItemsRef: any[] = useMemo(() => {
+        if (Array.isArray(selectedProject?.items) && selectedProject.items.length > 0) {
+            return selectedProject.items;
+        }
+        if (Array.isArray(bomData?.project_items) && bomData.project_items.length > 0) {
+            return bomData.project_items;
+        }
+        return [];
+    }, [selectedProject, bomData]);
+
+    // Auto-select when exactly 1 BOM template matches a project item's variant
+    useEffect(() => {
+        if (!bomTemplates.length || !projectItemsRef.length) return;
+        setRowTemplateMap((prev) => {
+            let changed = false;
+            const next = { ...prev };
+            projectItemsRef.forEach((pi, i) => {
+                const key = String(pi.project_item_id || `${pi.variant_id}_${i}`);
+                if (next[key]) return;
+                const exactMatches = bomTemplates.filter((bt) => bt.variant_id === pi.variant_id);
+                if (exactMatches.length === 1) {
+                    next[key] = exactMatches[0].bom_template_id;
+                    changed = true;
+                }
+            });
+            return changed ? next : prev;
+        });
+    }, [bomTemplates, projectItemsRef]);
+
+    const getTemplateOptionsForItem = useCallback((projectItem: any) => {
+        const sorted = [...bomTemplates].sort((a, b) => {
+            const aMatch = a.variant_id === projectItem?.variant_id;
+            const bMatch = b.variant_id === projectItem?.variant_id;
+            if (aMatch && !bMatch) return -1;
+            if (!aMatch && bMatch) return 1;
+            return String(a.template_name || '').localeCompare(String(b.template_name || ''));
+        });
+        return sorted.map((bt) => ({
+            label: `${bt.template_name} (${bt.item_count || 0})${bt.variant_id === projectItem?.variant_id ? ' ★' : ''}`,
+            value: bt.bom_template_id,
+        }));
+    }, [bomTemplates]);
+
+    const handleApplyTemplateForItem = async (projectItem: any, itemKey: string) => {
+        const templateId = rowTemplateMap[itemKey];
+        const qtyNum = Number(projectItem?.qty || 0);
+        if (!templateId || !activeStoreId || qtyNum <= 0 || applyingItemKey) return;
+        setApplyingItemKey(itemKey);
+        try {
+            const res = await applyBomTemplateToStore({
+                bom_template_id: templateId,
+                store_id: activeStoreId,
+                qty: qtyNum,
+            });
+            const data = res?.data || {};
+            const incoming = Array.isArray(data.items) ? data.items : [];
+            const missing = Array.isArray(data.missing_items) ? data.missing_items : [];
+            const rounded = Array.isArray(data.rounded_items) ? data.rounded_items : [];
+
+            const uomLists = await Promise.all(incoming.map((inc: any) => fetchAllowUOM(inc.variant_id)));
+            let addedCount = 0;
+            let mergedCount = 0;
+            const nextRows = items.map((r) => ({ ...r }));
+
+            incoming.forEach((inc: any, i: number) => {
+                const allowUoms = uomLists[i] || [];
+                const existingIdx = nextRows.findIndex(
+                    (row) => row.store_stock_id === inc.store_stock_id || row.variant_id === inc.variant_id
+                );
+                if (existingIdx >= 0) {
+                    const ex = nextRows[existingIdx];
+                    if (ex.uom_id === inc.uom_id) {
+                        const sumQty = Number((Number(ex.qty || 0) + Number(inc.qty || 0)).toFixed(6));
+                        nextRows[existingIdx] = { ...ex, qty: String(sumQty) };
+                    } else {
+                        const baseUomId = inc.base_uom_id || ex.uom_id;
+                        const baseUomCode = inc.base_uom_code || ex.base_uom_code || ex.uom_code;
+                        const baseDecimal = inc.base_is_decimal_allow ?? ex.is_decimal_allow ?? 0;
+                        const combinedBaseQty = Number(
+                            (Number(ex.converted_qty ?? ex.qty ?? 0) + Number(inc.converted_qty ?? inc.qty ?? 0)).toFixed(6)
+                        );
+                        nextRows[existingIdx] = {
+                            ...ex,
+                            uom_id: baseUomId,
+                            uom_code: baseUomCode,
+                            base_uom_code: baseUomCode,
+                            is_decimal_allow: baseDecimal,
+                            qty: String(combinedBaseQty),
+                            converted_qty: combinedBaseQty,
+                        };
+                    }
+                    mergedCount++;
+                } else {
+                    const defaultUoms =
+                        allowUoms.length > 0
+                            ? allowUoms
+                            : (inc.uom_id ? [{ uom_id: inc.uom_id, uom_code: inc.uom_code || '', is_decimal_allow: inc.is_decimal_allow ?? 0 }] : []);
+                    nextRows.push({
+                        bom_item_id: null,
+                        store_stock_id: inc.store_stock_id,
+                        variant_id: inc.variant_id,
+                        product_variant_name: inc.product_variant_name || '-',
+                        vendor_name: inc.vendor_name || '',
+                        uom_id: inc.uom_id,
+                        uom_code: inc.uom_code || inc.base_uom_code || '',
+                        base_uom_code: inc.base_uom_code || inc.uom_code || '',
+                        is_decimal_allow: inc.is_decimal_allow ?? 0,
+                        qty: String(Number(inc.qty || 0)),
+                        converted_qty: Number(inc.converted_qty || inc.qty || 0),
+                        physical_qty: Number(inc.physical_qty || 0),
+                        live_reserved_qty: Number(inc.live_reserved_qty || 0),
+                        available_qty: Number(inc.available_qty || 0),
+                        shortage_qty: Number(inc.shortage_qty || 0),
+                        serial_codes: [],
+                        removed_serial_codes: [],
+                        allowUoms: defaultUoms,
+                    });
+                    addedCount++;
+                }
+            });
+
+            if (incoming.length > 0) {
+                setItems(nextRows);
+                setAppliedItemKeys((prev) => ({ ...prev, [itemKey]: true }));
+                scheduleStockRefresh(nextRows);
+                Toast.show({
+                    type: 'success',
+                    text1: `${t.template_applied || 'Template applied'} (×${Utils.QUANTITY_DECIMAL(qtyNum)}): ${addedCount} ${t.added_label || 'added'}, ${mergedCount} ${t.merged_label || 'merged'}.`,
+                });
+            }
+            if (missing.length > 0) {
+                Toast.show({
+                    type: 'info',
+                    text1: t.missing_stock_title || 'Not in Store Stock',
+                    text2: missing.map((m: any) => m.product_variant_name).join(', '),
+                });
+            }
+            if (rounded.length > 0) {
+                Toast.show({
+                    type: 'info',
+                    text1: t.qty_rounded_title || 'Quantity Rounded',
+                    text2: rounded.join(', '),
+                });
+            }
+        } catch (err: any) {
+            Toast.show({ type: 'error', text1: err?.response?.data?.message || t.template_apply_failed || 'Failed to apply template.' });
+        } finally {
+            setApplyingItemKey(null);
+        }
+    };
 
     const handleAddItemsFromPopup = async (data: any) => {
         const list = Array.isArray(data) ? data : data ? [data] : [];
@@ -265,9 +448,11 @@ const ProjectBomFormScreen: React.FC<ProjectBomFormScreenProps> = ({ isNew = fal
             const allowUoms = await fetchAllowUOM(opt.variant_id);
             const defaultUomId = opt.uom_id || allowUoms?.[0]?.uom_id || null;
             const defaultUom = allowUoms.find((u: any) => u.uom_id === defaultUomId) || allowUoms?.[0] || null;
-            const existingIdx = updatedRows.findIndex((it) => it.store_stock_id === opt.store_stock_id);
+            const existingIdx = updatedRows.findIndex(
+                (it) => it.store_stock_id === opt.store_stock_id || it.variant_id === opt.variant_id
+            );
             if (existingIdx >= 0) {
-                updatedRows[existingIdx] = { ...updatedRows[existingIdx], qty: String(Number(updatedRows[existingIdx].qty || 0) + 1) };
+                updatedRows[existingIdx] = { ...updatedRows[existingIdx], qty: String(Number((Number(updatedRows[existingIdx].qty || 0) + 1).toFixed(6))) };
             } else {
                 updatedRows.push({
                     bom_item_id: null,
@@ -503,6 +688,139 @@ const ProjectBomFormScreen: React.FC<ProjectBomFormScreenProps> = ({ isNew = fal
                                 </View>
                             )}
                         </Surface>
+
+                        {projectItemsRef.length > 0 && (
+                            <Surface style={styles.card} elevation={1}>
+                                <TouchableOpacity
+                                    activeOpacity={0.75}
+                                    onPress={() => setProjectItemsExpanded((prev) => !prev)}
+                                    style={[styles.topRow, { marginBottom: projectItemsExpanded ? 10 : 0 }]}
+                                >
+                                    <Text style={styles.sectionTitle}>
+                                        {t.project_items_ref || 'Project Items Reference'} ({projectItemsRef.length})
+                                    </Text>
+                                    <MaterialCommunityIcons
+                                        name={projectItemsExpanded ? 'chevron-up' : 'chevron-down'}
+                                        size={20}
+                                        color="#475569"
+                                    />
+                                </TouchableOpacity>
+
+                                {projectItemsExpanded && (
+                                    <View style={{ gap: 8 }}>
+                                        {projectItemsRef.map((pi, i) => {
+                                            const itemKey = String(pi.project_item_id || `${pi.variant_id}_${i}`);
+                                            const selectedTplId = rowTemplateMap[itemKey] || '';
+                                            const isApplyingThis = applyingItemKey === itemKey;
+                                            const isApplied = Boolean(appliedItemKeys[itemKey]);
+                                            const itemTplOptions = getTemplateOptionsForItem(pi);
+                                            return (
+                                                <View
+                                                    key={itemKey}
+                                                    style={{
+                                                        borderWidth: 1,
+                                                        borderColor: '#E2E8F0',
+                                                        borderRadius: 10,
+                                                        padding: 10,
+                                                        backgroundColor: '#F8FAFC',
+                                                        gap: 8,
+                                                    }}
+                                                >
+                                                    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                                                        <View
+                                                            style={{
+                                                                width: 24,
+                                                                height: 24,
+                                                                borderRadius: 6,
+                                                                backgroundColor: '#E6F4F3',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                            }}
+                                                        >
+                                                            <Text style={{ fontSize: 11, fontWeight: '700', color: selectedTheme.primary }}>
+                                                                {i + 1}
+                                                            </Text>
+                                                        </View>
+                                                        <View style={{ flex: 1 }}>
+                                                            <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                                                                {pi.product_variant_name}
+                                                            </Text>
+                                                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                                                                <View style={{ backgroundColor: '#E2E8F0', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+                                                                    <Text style={{ fontSize: 11, fontWeight: '700', color: '#0F172A' }}>
+                                                                        {t.template_qty || 'Qty'}: {Utils.QUANTITY_DECIMAL(pi.qty || 0)} {pi.uom_code || ''}
+                                                                    </Text>
+                                                                </View>
+                                                                {pi.hsn_code ? (
+                                                                    <Text style={{ fontSize: 11, color: '#64748B' }}>HSN: {pi.hsn_code}</Text>
+                                                                ) : null}
+                                                                {isApplied && (
+                                                                    <View style={{ backgroundColor: '#DCFCE7', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+                                                                        <MaterialCommunityIcons name="check" size={12} color="#15803D" />
+                                                                        <Text style={{ fontSize: 10, fontWeight: '700', color: '#15803D' }}>
+                                                                            {t.applied_label || 'Applied'}
+                                                                        </Text>
+                                                                    </View>
+                                                                )}
+                                                            </View>
+                                                        </View>
+                                                    </View>
+
+                                                    {!isReadOnly && activeStoreId && bomTemplates.length > 0 && (
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                                            <View style={{ flex: 1 }}>
+                                                                <CustomDropdown
+                                                                    label=""
+                                                                    options={itemTplOptions}
+                                                                    value={selectedTplId}
+                                                                    onSelect={(val) =>
+                                                                        setRowTemplateMap((prev) => ({ ...prev, [itemKey]: val || '' }))
+                                                                    }
+                                                                    placeholder={t.select_bom_template || 'Select BOM Template'}
+                                                                    searchable
+                                                                    dense
+                                                                    containerStyle={{ marginVertical: 0 }}
+                                                                />
+                                                            </View>
+                                                            <TouchableOpacity
+                                                                disabled={!selectedTplId || Boolean(applyingItemKey)}
+                                                                onPress={() => handleApplyTemplateForItem(pi, itemKey)}
+                                                                style={{
+                                                                    backgroundColor: !selectedTplId ? '#CBD5E1' : selectedTheme.primary,
+                                                                    paddingHorizontal: 12,
+                                                                    height: 38,
+                                                                    borderRadius: 8,
+                                                                    justifyContent: 'center',
+                                                                    alignItems: 'center',
+                                                                    flexDirection: 'row',
+                                                                    gap: 4,
+                                                                }}
+                                                            >
+                                                                {isApplyingThis ? (
+                                                                    <ActivityIndicator size="small" color="#fff" />
+                                                                ) : (
+                                                                    <>
+                                                                        <MaterialCommunityIcons name="download-outline" size={15} color="#fff" />
+                                                                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>
+                                                                            {t.apply_btn || 'Apply'}
+                                                                        </Text>
+                                                                    </>
+                                                                )}
+                                                            </TouchableOpacity>
+                                                        </View>
+                                                    )}
+                                                </View>
+                                            );
+                                        })}
+                                        {!isReadOnly && activeStoreId && bomTemplates.length > 0 && (
+                                            <Text style={{ fontSize: 11, color: '#64748B' }}>
+                                                {t.duplicate_merge_hint || 'Duplicate materials will auto-merge quantities.'}
+                                            </Text>
+                                        )}
+                                    </View>
+                                )}
+                            </Surface>
+                        )}
 
                         <Surface style={styles.card} elevation={1}>
                             <View style={[styles.topRow, { marginBottom: 10 }]}>
